@@ -50,7 +50,7 @@ local function createRow(parent)
         if not d then return end
         GameTooltip:SetOwner(self,"ANCHOR_RIGHT")
         GameTooltip:SetText(d.name or "Unknown name")
-        GameTooltip:AddLine(d.localSeen and "Locally detected" or d.tracked and "Observed via teammate" or "Not currently detected",1,1,1)
+        GameTooltip:AddLine(d.plate and "Visible nameplate" or d.localSeen and "Observed via target, focus or mouseover" or d.tracked and "Observed via teammate" or "Not currently detected",1,1,1)
         if d.range ~= nil then GameTooltip:AddLine(d.range and "Reference spell in range" or "Reference spell out of range") end
         if d.targets then GameTooltip:AddLine("Observed friendly targets: "..d.targets) end
         if d.pressure then GameTooltip:AddLine("Targets you (observed)",1,.4,.4) end
@@ -154,10 +154,13 @@ function U:render()
     if not d.enabled or (not V.active and not V.preview) then f:Hide(); return end
     local source = V.preview and V.previewData or R
     local rows = source.rows
-    local detected=0
-    for _,p in ipairs(rows) do if p.localSeen then detected=detected+1 end end
+    local detected,plates=0,0
+    for _,p in ipairs(rows) do
+        if p.localSeen then detected=detected+1 end
+        if p.plate then plates=plates+1 end
+    end
     self.map:SetText(V.preview and "Preview" or (V.read(GetRealZoneText,"string") or "Battleground"))
-    self.summary:SetText(("Ally %d | Enemy %d | Detected %d"):format(source.friendCount,source.enemyCount,detected))
+    self.summary:SetText(("Ally %d | Enemy %d | Seen %d | Plates %d"):format(source.friendCount,source.enemyCount,detected,plates))
     local top = d.composition and 83 or 48
     for t,line in ipairs(self.comp) do
         line:SetShown(d.composition)
@@ -207,11 +210,11 @@ function U:render()
             if d.focusFire and p.targets then info=info.." ["..p.targets.."]" end
             if d.pressure and p.pressure then info=info.." !" end
             if p.focus then info=info.." F" end
-            if p.tracked and not p.localSeen then info=info.." T" end
+            if p.plate then info=info.." P" elseif p.tracked and not p.localSeen then info=info.." T" end
             row.info:SetText(info)
             row.info:SetTextColor(p.pressure and d.pressure and 1 or .85,p.pressure and d.pressure and .4 or .85,.85)
             row.target:SetShown(p.target==true)
-            row:SetAlpha(p.localSeen and (p.range==false and .75 or 1) or live and .7 or .35)
+            row:SetAlpha(p.plate and (p.range==false and .8 or 1) or p.localSeen and .85 or live and .65 or .35)
             row:Show()
         else row:Hide() end
     end

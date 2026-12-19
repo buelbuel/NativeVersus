@@ -43,12 +43,15 @@ function P:scoreboard()
     return true
 end
 function P:seedPlates()
-    self.plates = {}
     local frames = C_NamePlate and V.plain(V.call(C_NamePlate.GetNamePlates), "table")
-    if not frames then return end
+    if not frames then V.note("nameplate seed unavailable"); return end
+    -- Merge with event observations; restricted frame access must not erase them.
     for _, frame in ipairs(frames) do
-        local token = V.read(frame.GetUnit, "string", frame)
-        if token and token:match("^nameplate%d+$") then self.plates[token] = true end
+        if not (issecretvalue and issecretvalue(frame)) and
+            V.read(frame.IsForbidden, "boolean", frame) ~= true then
+            local token = V.read(frame.GetUnit, "string", frame)
+            if token and token:match("^nameplate%d+$") then self.plates[token] = true end
+        end
     end
 end
 local function ratio(unit, getValue, getMax)
@@ -58,14 +61,16 @@ local function ratio(unit, getValue, getMax)
 end
 function P:observe(unit, localSource, friendlyTarget)
     if V.read(UnitExists, "boolean", unit) ~= true
-        or V.read(UnitIsPlayer, "boolean", unit) ~= true
-        or V.read(UnitCanAttack, "boolean", "player", unit) ~= true then return end
+        or V.read(UnitIsPlayer, "boolean", unit) ~= true then return end
+    -- The scoreboard establishes enemy membership. Attackability is not required
+    -- because dead, immune, or otherwise non-attackable players still belong to it.
     local guid = V.read(UnitGUID, "string", unit)
     if guid == "" then guid = nil end
     local row = R:find(guid, V.unitName(unit))
     if not row then V.note("unmatched hostile unit"); return end
     V.note("matched hostile unit")
     if localSource then row.localSeen = true else row.tracked = true end
+    if unit:match("^nameplate%d+$") then row.plate = true end
     if unit == "target" then row.target = true end
     if unit == "focus" then row.focus = true end
     if friendlyTarget then row.targets = (row.targets or 0) + 1 end
@@ -87,7 +92,13 @@ function P:refreshUnits()
     self:observe("target", true, V.db.focusFire)
     self:observe("focus", true, false)
     self:observe("mouseover", true, false)
-    for unit in pairs(self.plates) do self:observe(unit, true, false) end
+    for unit in pairs(self.plates) do
+        if V.read(UnitExists, "boolean", unit) == false then
+            self.plates[unit] = nil
+        else
+            self:observe(unit, true, false)
+        end
+    end
     -- Group sources also support tracked presence when the count is hidden.
     if IsInRaid() then
         local n = V.read(GetNumGroupMembers, "number") or 0

@@ -10,7 +10,7 @@ Copy the inner NativeVersus directory into the client's Interface/AddOns directo
 ## Alpha 0.1.0-alpha.1
 - Scoreboard roster and observed team composition.
 - Full first-name/surname identity, with readable GUIDs where available.
-- Local detection from native nameplates, target, focus, and mouseover; separate teammate observations.
+- Local detection from native nameplates, target, focus, and mouseover; separate teammate observations. P marks a visible nameplate, T a teammate-only observation; neither implies exact distance.
 - Readable health, optional power, spell range, current target/focus, observed friendly target counts and incoming targeting.
 - Native movable frame, mousewheel scrolling, class icons, preview, and an AddOns settings panel.
 - No automatic targeting, no protected actions, no secret-value extraction.

@@ -95,7 +95,7 @@ local function preview(n)
         data.enemy[class]=(data.enemy[class] or 0)+1
         local seen=i%3~=0
         data.rows[i]={name=names[j]..(i>9 and " "..i or ""),class=class,
-            localSeen=seen,tracked=not seen and i%2==0,hp=seen and (100-i*7%85)/100 or nil,
+            localSeen=seen,plate=seen and i%4~=0,tracked=not seen and i%2==0,hp=seen and (100-i*7%85)/100 or nil,
             power=seen and .55 or nil,target=i==1,focus=i==2,
             pressure=i==4,targets=seen and i%4+1 or nil,dead=i==5}
         if seen then data.rows[i].range=i%4~=0 end
