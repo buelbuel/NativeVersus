@@ -27,6 +27,7 @@ function P:scoreboard()
     end
     if incomplete then V.note("scoreboard partial"); return false end
     if n == 0 or #scores == 0 then V.note("scoreboard empty"); return false end
+    if n > 200 then V.note("scoreboard capped"); return false end
     -- The native scoreboard may be filtered; never alter its selected faction.
     -- Do not replace a known roster with a one-team-only snapshot.
     local friendly, enemy = 0, 0
@@ -46,7 +47,7 @@ function P:seedPlates()
     local frames = C_NamePlate and V.plain(V.call(C_NamePlate.GetNamePlates), "table")
     if not frames then return end
     for _, frame in ipairs(frames) do
-        local token = V.plain(frame.namePlateUnitToken, "string")
+        local token = V.read(frame.GetUnit, "string", frame)
         if token and token:match("^nameplate%d+$") then self.plates[token] = true end
     end
 end
@@ -87,17 +88,17 @@ function P:refreshUnits()
     self:observe("focus", true, false)
     self:observe("mouseover", true, false)
     for unit in pairs(self.plates) do self:observe(unit, true, false) end
-    if not V.db.focusFire then return end
+    -- Group sources also support tracked presence when the count is hidden.
     if IsInRaid() then
         local n = V.read(GetNumGroupMembers, "number") or 0
         for i = 1, math.min(n, 40) do
             local u = "raid" .. i
             if V.read(UnitIsUnit, "boolean", u, "player") == false then
-                self:observe(u .. "target", false, true)
+                self:observe(u .. "target", false, V.db.focusFire)
             end
         end
     else
         local n = V.read(GetNumSubgroupMembers, "number") or 0
-        for i = 1, math.min(n, 4) do self:observe("party" .. i .. "target", false, true) end
+        for i = 1, math.min(n, 4) do self:observe("party" .. i .. "target", false, V.db.focusFire) end
     end
 end

@@ -1,7 +1,7 @@
 # Manual validation (not yet executed)
 
 1. Install the NativeVersus folder, enable Lua errors and reload. Confirm no load errors and no other addon dependency.
-2. Run /nv preview 10, 15, and 40. Check all rows, mousewheel, tooltips, class icons, layout, lock, reset, and /nv preview off.
+2. Run /nv preview 10, 15, and 40. Check all rows, mousewheel, tooltips, class icons, layout, lock, reset, /nv options and /nv preview off.
 3. Enable /nv diagnostics on before queueing. Enter a battleground. Verify the panel opens and remains hidden outside the BG.
 4. Compare both team counts and full names against the native scoreboard; test preparation, active match, late joins, departures, and scoreboard faction tabs. Confirm stale/incomplete snapshots are labelled.
 5. Turn hostile nameplates on. Approach and leave a visible opponent; check detection clears, target/focus/mouseover observations are distinct, and unknown health is not displayed as 100%. Test two players sharing a first name.

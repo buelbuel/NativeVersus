@@ -1,10 +1,10 @@
 local name,V = ...
 local R,P,U = V.Registry,V.Providers,V.UI
 local frame = CreateFrame("Frame")
-local activeEvents = {"UPDATE_BATTLEFIELD_SCORE","PVP_MATCH_ACTIVE","PVP_MATCH_COMPLETE",
-    "NAME_PLATE_UNIT_ADDED","NAME_PLATE_UNIT_REMOVED","PLAYER_TARGET_CHANGED",
-    "PLAYER_FOCUS_CHANGED","UPDATE_MOUSEOVER_UNIT","GROUP_ROSTER_UPDATE","UNIT_TARGET",
-    "UNIT_HEALTH","UNIT_MAXHEALTH","UNIT_POWER_UPDATE","PLAYER_REGEN_ENABLED"}
+local activeEvents = {"UPDATE_BATTLEFIELD_SCORE","PLAYER_JOINED_PVP_MATCH","PVP_MATCH_ACTIVE","PVP_MATCH_COMPLETE",
+    "NAME_PLATE_UNIT_ADDED","NAME_PLATE_UNIT_REMOVED","PLAYER_REGEN_ENABLED"}
+local tick
+local elapsed,scoreElapsed=0,0
 local function register(event)
     local ok = pcall(frame.RegisterEvent,frame,event)
     if not ok then V.note("event unavailable: "..event) end
@@ -25,11 +25,13 @@ local function enter()
     P:seedPlates()
     updateScore()
     request()
-    V.dirty=true
+    elapsed,scoreElapsed=0,0
+    frame:SetScript("OnUpdate",tick)
 end
 local function leave()
     if not V.active then return end
     V.active=false
+    frame:SetScript("OnUpdate",nil)
     V.scoreFresh=false
     for _,e in ipairs(activeEvents) do frame:UnregisterEvent(e) end
     P.plates={}
@@ -42,27 +44,28 @@ local function context()
     if V.db.enabled and V.plain(kind,"string")=="pvp" then enter() else leave() end
     U:render()
 end
-local elapsed,scoreElapsed=0,0
-frame:SetScript("OnUpdate",function(_,dt)
-    if not V.active then elapsed=0;scoreElapsed=0;return end
+tick=function(_,dt)
+    if not V.active then return end
     elapsed=elapsed+dt;scoreElapsed=scoreElapsed+dt
     if scoreElapsed>=5 then
         scoreElapsed=0
         updateScore()
         request()
+        P:seedPlates()
     end
     if elapsed>=.25 then
         elapsed=0
         P:refreshUnits()
         U:render()
     end
-end)
+end
 frame:SetScript("OnEvent",function(_,event,arg)
     if event=="ADDON_LOADED" then
         if arg~=name then return end
         frame:UnregisterEvent(event)
         V.initDB()
         U:create()
+        V.Settings:create()
         register("PLAYER_ENTERING_WORLD")
         register("PLAYER_LEAVING_WORLD")
         context()
@@ -76,7 +79,7 @@ frame:SetScript("OnEvent",function(_,event,arg)
         if token and token:match("^nameplate%d+$") then
             P.plates[token]=event=="NAME_PLATE_UNIT_ADDED" and true or nil
         end
-    elseif event=="UPDATE_BATTLEFIELD_SCORE" or event=="PVP_MATCH_ACTIVE" or event=="PVP_MATCH_COMPLETE" or event=="PLAYER_REGEN_ENABLED" then
+    elseif event=="UPDATE_BATTLEFIELD_SCORE" or event=="PLAYER_JOINED_PVP_MATCH" or event=="PVP_MATCH_ACTIVE" or event=="PVP_MATCH_COMPLETE" or event=="PLAYER_REGEN_ENABLED" then
         updateScore()
     end
 end)
@@ -93,14 +96,15 @@ local function preview(n)
         local seen=i%3~=0
         data.rows[i]={name=names[j]..(i>9 and " "..i or ""),class=class,
             localSeen=seen,tracked=not seen and i%2==0,hp=seen and (100-i*7%85)/100 or nil,
-            power=seen and .55 or nil,range=seen and i%4~=0,target=i==1,focus=i==2,
+            power=seen and .55 or nil,target=i==1,focus=i==2,
             pressure=i==4,targets=seen and i%4+1 or nil,dead=i==5}
+        if seen then data.rows[i].range=i%4~=0 end
     end
     V.previewData=data;V.preview=true;U.offset=0;U:render()
 end
 local function say(msg) print("|cffffd100NativeVersus:|r "..msg) end
 local function settings()
-    say("preview [10|15|40|off], enable, disable, lock, unlock, reset, diagnostics [on|off|show], set <key> <value>")
+    say("options, preview [10|15|40|off], enable, disable, lock, unlock, reset, diagnostics [on|off|show], set <key> <value>")
     say("Settings: scale, width, rowHeight, maxRows, health, power, icons, composition, pressure, focusFire, range, spell (ID), sort (scoreboard/class/name)")
 end
 SLASH_NATIVEVERSUS1="/nv"
@@ -122,7 +126,9 @@ SlashCmdList.NATIVEVERSUS=function(msg)
         return
     end
     if InCombatLockdown() then say("Configuration unavailable during combat.");return end
-    if cmd=="preview" then
+    if cmd=="options" then
+        V.Settings:open()
+    elseif cmd=="preview" then
         if V.active then say("Preview is unavailable in a battleground.");return end
         if arg=="off" or (arg=="" and V.preview) then V.preview=false;U:render()
         else preview(math.max(1,math.min(40,math.floor(tonumber(arg) or 10)))) end

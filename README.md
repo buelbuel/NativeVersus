@@ -12,12 +12,13 @@ Copy the inner NativeVersus directory into the client's Interface/AddOns directo
 - Full first-name/surname identity, with readable GUIDs where available.
 - Local detection from native nameplates, target, focus, and mouseover; separate teammate observations.
 - Readable health, optional power, spell range, current target/focus, observed friendly target counts and incoming targeting.
-- Native movable frame, mousewheel scrolling, class icons, and preview.
+- Native movable frame, mousewheel scrolling, class icons, preview, and an AddOns settings panel.
 - No automatic targeting, no protected actions, no secret-value extraction.
 
 This is an experimental alpha; no actual Forever runtime test has been performed. Protected data is intentionally shown as unknown. Manual click targeting is not implemented.
 
 ## Commands
+- /nv options
 - /nv preview 10 (or 15, 40, off)
 - /nv lock / unlock / reset
 - /nv enable / disable

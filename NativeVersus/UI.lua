@@ -171,15 +171,19 @@ function U:render()
     self.maxOffset = math.max(0,#rows-d.maxRows)
     self.offset=math.min(self.offset,self.maxOffset)
     local visible=math.max(1,math.min(d.maxRows,#rows))
-    f:SetHeight(top+visible*d.rowHeight+23)
+    local height=top+visible*d.rowHeight+23
+    if f:GetHeight()~=height then f:SetHeight(height) end
     for i,row in ipairs(self.rows) do
         local p = i<=d.maxRows and rows[i+self.offset]
         row.data=p
         if p then
-            row:ClearAllPoints()
-            row:SetPoint("TOPLEFT",f,"TOPLEFT",8,-top-(i-1)*d.rowHeight)
-            row:SetPoint("TOPRIGHT",f,"TOPRIGHT",-8,-top-(i-1)*d.rowHeight)
-            row:SetHeight(d.rowHeight-1)
+            if row.layoutTop~=top or row.layoutHeight~=d.rowHeight then
+                row:ClearAllPoints()
+                row:SetPoint("TOPLEFT",f,"TOPLEFT",8,-top-(i-1)*d.rowHeight)
+                row:SetPoint("TOPRIGHT",f,"TOPRIGHT",-8,-top-(i-1)*d.rowHeight)
+                row:SetHeight(d.rowHeight-1)
+                row.layoutTop,row.layoutHeight=top,d.rowHeight
+            end
             local r,g,b=V.color(p.class)
             local live=p.localSeen or p.tracked
             row.name:SetText(p.name or "Unknown name")
@@ -188,9 +192,12 @@ function U:render()
             if CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[p.class or ""] then
                 row.icon:SetTexCoord(unpack(CLASS_ICON_TCOORDS[p.class]))
             else row.icon:Hide() end
-            row.name:ClearAllPoints()
-            row.name:SetPoint("LEFT",row.overlay,"LEFT",d.icons and 21 or 5,0)
-            row.name:SetPoint("RIGHT",row.info,"LEFT",-5,0)
+            if row.layoutIcons~=d.icons then
+                row.name:ClearAllPoints()
+                row.name:SetPoint("LEFT",row.overlay,"LEFT",d.icons and 21 or 5,0)
+                row.name:SetPoint("RIGHT",row.info,"LEFT",-5,0)
+                row.layoutIcons=d.icons
+            end
             row.health:SetShown(d.health and p.hp~=nil)
             if p.hp~=nil then row.health:SetValue(p.hp); row.health:SetStatusBarColor(r,g,b,.45) end
             row.power:SetShown(d.power and p.power~=nil)
