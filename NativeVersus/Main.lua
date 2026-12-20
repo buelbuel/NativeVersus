@@ -110,7 +110,7 @@ end
 local function say(msg) print("|cffffd100NativeVersus:|r "..msg) end
 local function settings()
     say("options, preview [10|15|40|off], enable, disable, lock, unlock, reset, diagnostics [on|off|show], set <key> <value>")
-    say("Settings: scale, width, rowHeight, rowGap (0-8), inactiveOpacity (30-100), maxRows, health, power, icons, composition, pressure, focusFire, roles, flags, range, spell (ID), sort (scoreboard/class/name)")
+    say("Settings: scale, frameWidth, frameHeight, rowsPerColumn (3-10), rowGap (0-8), inactiveOpacity (30-100), health, power, icons, composition, pressure, focusFire, roles, flags, range, spell (ID), sort (scoreboard/class/name)")
 end
 SLASH_NATIVEVERSUS1="/nv"
 SLASH_NATIVEVERSUS2="/nativeversus"

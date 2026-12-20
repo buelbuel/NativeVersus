@@ -1,6 +1,6 @@
 local _, V = ...
-V.defaults = { enabled = true, locked = false, scale = 1, width = 300,
-    rowHeight = 22, maxRows = 15, health = true, power = false, icons = true,
+V.defaults = { enabled = true, locked = false, scale = 1, frameWidth = 120,
+    frameHeight = 40, rowsPerColumn = 5, health = true, power = false, icons = true,
     composition = true, pressure = true, focusFire = true, range = true, spell = 0,
     sort = "scoreboard", diagnostics = false, roles = true, flags = true,
     rowGap = 1, inactiveOpacity = 78 }
@@ -43,9 +43,9 @@ function V.initDB()
     for k, value in pairs(V.defaults) do
         if type(V.db[k]) ~= type(value) then V.db[k] = value end
     end
-    V.db.width = math.max(240, math.min(540, V.db.width))
-    V.db.rowHeight = math.max(18, math.min(36, V.db.rowHeight))
-    V.db.maxRows = math.floor(math.max(5, math.min(40, V.db.maxRows)))
+    V.db.frameWidth = math.floor(math.max(104, math.min(200, V.db.frameWidth)))
+    V.db.frameHeight = math.floor(math.max(32, math.min(64, V.db.frameHeight)))
+    V.db.rowsPerColumn = math.floor(math.max(3, math.min(10, V.db.rowsPerColumn)))
     V.db.scale = math.max(.6, math.min(1.5, V.db.scale))
     V.db.rowGap = math.floor(math.max(0, math.min(8, V.db.rowGap)))
     V.db.inactiveOpacity = math.floor(math.max(30, math.min(100, V.db.inactiveOpacity)))

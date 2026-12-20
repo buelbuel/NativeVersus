@@ -9,7 +9,11 @@ local function label(parent, font)
 end
 local function bar(parent)
     local b = CreateFrame("StatusBar", nil, parent)
-    b:SetStatusBarTexture(texture)
+    if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("RaidFrame-Hp-Fill") then
+        b:SetStatusBarTexture("RaidFrame-Hp-Fill")
+    else
+        b:SetStatusBarTexture(texture)
+    end
     b:SetMinMaxValues(0, 1)
     return b
 end
@@ -38,10 +42,10 @@ local function updateBar(bar, enabled, unit, previewValue, valueAPI, maxAPI)
     bar:SetShown(shown)
     return shown
 end
-local function showHealthText(font, unit, previewValue, suffix)
+local function showHealthText(font, unit, previewValue)
     if unit and UnitHealthPercent and CurveConstants and CurveConstants.ScaleTo100 then
         local ok = pcall(function()
-            font:SetFormattedText("%.0f%% %s", UnitHealthPercent(unit, true, CurveConstants.ScaleTo100), suffix)
+            font:SetFormattedText("%.0f%%", UnitHealthPercent(unit, true, CurveConstants.ScaleTo100))
         end)
         if ok then return end
     end
@@ -52,60 +56,75 @@ local function showHealthText(font, unit, previewValue, suffix)
         if value and maximum and maximum > 0 then percent = value / maximum end
     end
     if percent ~= nil then
-        font:SetFormattedText("%.0f%% %s", percent * 100, suffix)
+        font:SetFormattedText("%.0f%%", percent * 100)
     else
-        font:SetText("-- " .. suffix)
+        font:SetText("Unknown")
     end
 end
 local function createRow(parent)
     local row = CreateFrame("Frame", nil, parent)
     row:EnableMouse(true)
-    row.bg = row:CreateTexture(nil, "BACKGROUND")
-    row.bg:SetAllPoints()
-    row.bg:SetColorTexture(.06,.06,.06,.7)
+    local outline = row:CreateTexture(nil, "BACKGROUND")
+    outline:SetAllPoints()
+    outline:SetColorTexture(.025,.025,.025,1)
+    row.bg = row:CreateTexture(nil,"BACKGROUND",nil,1)
+    row.bg:SetPoint("TOPLEFT",1,-1)
+    row.bg:SetPoint("BOTTOMRIGHT",-1,1)
     row.health = bar(row)
-    row.health:SetPoint("TOPLEFT", 19, -1)
-    row.health:SetPoint("BOTTOMRIGHT", -1, 1)
+    row.health:SetPoint("TOPLEFT",2,-2)
+    row.health:SetPoint("BOTTOMRIGHT",-2,2)
     row.power = bar(row)
-    row.power:SetPoint("BOTTOMLEFT", 19, 1)
-    row.power:SetPoint("BOTTOMRIGHT", -1, 1)
-    row.power:SetHeight(2)
+    row.power:SetPoint("BOTTOMLEFT",2,2)
+    row.power:SetPoint("BOTTOMRIGHT",-2,2)
+    row.power:SetHeight(3)
     row.power:SetFrameLevel(row.health:GetFrameLevel()+1)
     row.power:SetStatusBarColor(.2,.55,.95)
     row.overlay = CreateFrame("Frame", nil, row)
     row.overlay:SetAllPoints()
     row.overlay:SetFrameLevel(row.health:GetFrameLevel()+2)
+    local bevel = row.overlay:CreateTexture(nil,"ARTWORK")
+    bevel:SetColorTexture(1,1,1,.19)
+    bevel:SetHeight(1)
+    bevel:SetPoint("TOPLEFT",1,-1)
+    bevel:SetPoint("TOPRIGHT",-1,-1)
     row.icon = row.overlay:CreateTexture(nil,"ARTWORK")
     row.icon:SetTexture("Interface\\GLUES\\CHARACTERCREATE\\UI-CHARACTERCREATE-CLASSES")
-    row.icon:SetSize(16,16)
-    row.icon:SetPoint("LEFT",2,0)
+    row.icon:SetSize(13,13)
+    row.icon:SetPoint("TOPLEFT",4,-4)
     row.name = label(row.overlay)
-    row.marker = label(row.overlay)
-    row.marker:SetPoint("LEFT",21,0)
-    row.name:SetPoint("LEFT",row.marker,"RIGHT",0,0)
+    row.name:SetPoint("TOPLEFT",20,-5)
+    row.name:SetPoint("TOPRIGHT",-19,-5)
     row.name:SetJustifyH("LEFT")
+    row.name:SetWordWrap(false)
+    row.name:SetShadowColor(0,0,0,1)
+    row.name:SetShadowOffset(1,-1)
     row.info = label(row.overlay)
+    row.info:SetPoint("BOTTOM",0,7)
+    row.info:SetShadowColor(0,0,0,1)
+    row.info:SetShadowOffset(1,-1)
+    row.marker = label(row.overlay)
+    row.marker:SetPoint("BOTTOMLEFT",4,6)
     row.count = label(row.overlay, "GameFontNormalSmall")
-    row.count:SetWidth(22)
-    row.count:SetPoint("RIGHT",-4,0)
+    row.count:SetWidth(15)
+    row.count:SetPoint("TOPRIGHT",-3,-5)
     row.count:SetJustifyH("CENTER")
-    row.info:SetPoint("RIGHT",row.count,"LEFT",-3,0)
-    row.name:SetPoint("RIGHT",row.info,"LEFT",-5,0)
+    row.count:SetShadowColor(0,0,0,1)
+    row.count:SetShadowOffset(1,-1)
     row.target = row.overlay:CreateTexture(nil,"OVERLAY")
-    row.target:SetColorTexture(.95,.75,.2,1)
-    row.target:SetWidth(2)
+    row.target:SetColorTexture(.98,.77,.20,1)
+    row.target:SetHeight(2)
     row.target:SetPoint("TOPLEFT")
-    row.target:SetPoint("BOTTOMLEFT")
+    row.target:SetPoint("TOPRIGHT")
     row.focus = row.overlay:CreateTexture(nil,"OVERLAY")
     row.focus:SetColorTexture(.3,.8,1,1)
     row.focus:SetWidth(2)
-    row.focus:SetPoint("TOPRIGHT")
-    row.focus:SetPoint("BOTTOMRIGHT")
+    row.focus:SetPoint("TOPRIGHT",0,-2)
+    row.focus:SetPoint("BOTTOMRIGHT",0,2)
     row.pressure = row.overlay:CreateTexture(nil,"OVERLAY")
     row.pressure:SetColorTexture(1,.2,.2,1)
     row.pressure:SetHeight(2)
-    row.pressure:SetPoint("BOTTOMLEFT",2,0)
-    row.pressure:SetPoint("BOTTOMRIGHT",-2,0)
+    row.pressure:SetPoint("BOTTOMLEFT")
+    row.pressure:SetPoint("BOTTOMRIGHT")
     row:SetScript("OnEnter",function(self)
         local d = self.data
         if not d then return end
@@ -161,8 +180,8 @@ function U:create()
     f:SetBackdrop({bgFile="Interface\\Tooltips\\UI-Tooltip-Background",
         edgeFile="Interface\\Tooltips\\UI-Tooltip-Border",edgeSize=12,
         insets={left=3,right=3,top=3,bottom=3}})
-    f:SetBackdropColor(.04,.04,.04,.93)
-    f:SetBackdropBorderColor(.5,.5,.5,1)
+    f:SetBackdropColor(.04,.04,.04,.32)
+    f:SetBackdropBorderColor(0,0,0,0)
     f:EnableMouse(true)
     f:EnableMouseWheel(true)
     f:SetScript("OnMouseWheel",function(_,delta)
@@ -227,19 +246,12 @@ end
 function U:layout()
     local f,d = self.frame,V.db
     f:SetScale(d.scale)
-    f:SetWidth(d.width)
+    -- Grid dimensions are calculated from the visible roster in render().
     f:ClearAllPoints()
     local a = d.anchor
     if type(a)=="table" and type(a[1])=="string" and type(a[2])=="string" and type(a[3])=="number" and type(a[4])=="number" then
         f:SetPoint(a[1],UIParent,a[2],a[3],a[4])
     else f:SetPoint("CENTER",UIParent,"CENTER",310,0) end
-    for _,line in ipairs(self.comp) do
-        for i,c in ipairs(line.cells) do
-            c:SetSize((d.width-65)/9,16)
-            c:ClearAllPoints()
-            c:SetPoint("LEFT",43+(i-1)*(d.width-65)/9,0)
-        end
-    end
 end
 function U:render()
     local d,f = V.db,self.frame
@@ -256,13 +268,12 @@ function U:render()
         byKey = {}
         for _, p in ipairs(rows) do if p.key then byKey[p.key] = p end end
     end
-    local detected,plates=0,0
+    local detected=0
     for _,p in ipairs(rows) do
         if p.localSeen then detected=detected+1 end
-        if p.plate then plates=plates+1 end
     end
     self.map:SetText(V.preview and "Preview" or (V.read(GetRealZoneText,"string") or "Battleground"))
-    self.summary:SetText(("Ally %d | Enemy %d | Seen %d | Plates %d"):format(source.friendCount,source.enemyCount,detected,plates))
+    self.summary:SetText(("%d allies  /  %d enemies  /  %d seen"):format(source.friendCount,source.enemyCount,detected))
     local top = d.composition and 83 or 48
     for t,line in ipairs(self.comp) do
         line:SetShown(d.composition)
@@ -273,11 +284,28 @@ function U:render()
             c:SetAlpha(n>0 and 1 or .35)
         end
     end
+    local gridLeft, columnGap, gridWidth
     if not frozen then
-        self.maxOffset = math.max(0,#rows-d.maxRows)
-        self.offset=math.min(self.offset,self.maxOffset)
-        local visible=math.max(1,math.min(d.maxRows,#rows))
-        local height=top+visible*d.rowHeight+23
+        self.maxOffset = math.max(0,#rows-40)
+        self.offset = math.min(self.offset,self.maxOffset)
+        local visible = math.max(1,math.min(40,#rows-self.offset))
+        local columns = math.ceil(visible/d.rowsPerColumn)
+        local lanes = math.min(visible,d.rowsPerColumn)
+        columnGap = math.max(4,d.rowGap)
+        gridWidth = columns*d.frameWidth+(columns-1)*columnGap
+        local width = math.max(280,gridWidth+16)
+        gridLeft = math.floor((width-gridWidth)/2)
+        local height = top+lanes*d.frameHeight+(lanes-1)*d.rowGap+23
+        if f:GetWidth()~=width then
+            f:SetWidth(width)
+            for _,line in ipairs(self.comp) do
+                for i,c in ipairs(line.cells) do
+                    c:SetSize((width-65)/9,16)
+                    c:ClearAllPoints()
+                    c:SetPoint("LEFT",43+(i-1)*(width-65)/9,0)
+                end
+            end
+        end
         if f:GetHeight()~=height then f:SetHeight(height) end
     end
     for i,row in ipairs(self.rows) do
@@ -286,35 +314,39 @@ function U:render()
             local identity = row.identity
             if identity then p = byKey[identity.key] or identity end
         else
-            p = i<=d.maxRows and rows[i+self.offset] or nil
+            p = rows[i+self.offset]
             row.identity = p and {key=p.key, name=p.name, class=p.class} or nil
             if not InCombatLockdown() then bindClick(row, p) end
         end
         row.data=p
         if p then
-            if not frozen and (row.layoutTop~=top or row.layoutHeight~=d.rowHeight or row.layoutGap~=d.rowGap) then
-                row:ClearAllPoints()
-                row:SetPoint("TOPLEFT",f,"TOPLEFT",8,-top-(i-1)*d.rowHeight)
-                row:SetPoint("TOPRIGHT",f,"TOPRIGHT",-8,-top-(i-1)*d.rowHeight)
-                row:SetHeight(d.rowHeight-d.rowGap)
-                row.layoutTop,row.layoutHeight,row.layoutGap=top,d.rowHeight,d.rowGap
+            if not frozen then
+                local x = gridLeft+math.floor((i-1)/d.rowsPerColumn)*(d.frameWidth+columnGap)
+                local y = -top-((i-1)%d.rowsPerColumn)*(d.frameHeight+d.rowGap)
+                if row.layoutX~=x or row.layoutY~=y or row.layoutW~=d.frameWidth or row.layoutH~=d.frameHeight then
+                    row:ClearAllPoints()
+                    row:SetPoint("TOPLEFT",f,"TOPLEFT",x,y)
+                    row:SetSize(d.frameWidth,d.frameHeight)
+                    row.layoutX,row.layoutY,row.layoutW,row.layoutH=x,y,d.frameWidth,d.frameHeight
+                end
             end
             local r,g,b=V.color(p.class)
             local live=p.localSeen or p.tracked
             row.name:SetText(p.name or "Unknown name")
-            if live then row.name:SetTextColor(1,1,1) else row.name:SetTextColor(r,g,b) end
+            row.name:SetTextColor(1,1,1)
             row.icon:SetShown(d.icons)
             if CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[p.class or ""] then
                 row.icon:SetTexCoord(unpack(CLASS_ICON_TCOORDS[p.class]))
             else row.icon:Hide() end
             if not frozen and row.layoutIcons~=d.icons then
-                row.marker:ClearAllPoints()
-                row.marker:SetPoint("LEFT",row.overlay,"LEFT",d.icons and 21 or 5,0)
+                row.name:ClearAllPoints()
+                row.name:SetPoint("TOPLEFT",row.overlay,"TOPLEFT",d.icons and 20 or 5,-5)
+                row.name:SetPoint("TOPRIGHT",row.overlay,"TOPRIGHT",-19,-5)
                 row.layoutIcons=d.icons
             end
             local markers = ""
-            if d.roles and (p.healer or p.observedHealer) then markers = "|cff62dc86+|r " end
-            if d.flags and p.flag then markers = markers .. "|cffffd34fFLAG|r " end
+            if d.roles and (p.healer or p.observedHealer) then markers = "|cff62dc86+|r" end
+            if d.flags and p.flag then markers = markers .. "|TInterface\\Icons\\INV_BannerPVP_01:11:11|t" end
             row.marker:SetText(markers)
             local count = d.focusFire and p.targets or nil
             row.count:SetText(count and tostring(count) or "")
@@ -324,29 +356,33 @@ function U:render()
             local unit = p.unit
             if unit and V.Providers:matchUnit(unit) ~= p then unit = nil end
             local healthShown = updateBar(row.health, d.health, unit, p.hp, UnitHealth, UnitHealthMax)
-            if healthShown then row.health:SetStatusBarColor(r,g,b,.65) end
+            if healthShown then
+                row.health:SetStatusBarColor(r*.82,g*.82,b*.82,1)
+                row.bg:SetColorTexture(.07,.07,.07,1)
+            else
+                row.bg:SetColorTexture(r*.20,g*.20,b*.20,1)
+            end
             if unit and d.health then V.note(healthShown and "health displayed" or "health unavailable") end
             updateBar(row.power, d.power, unit, p.power, UnitPower, UnitPowerMax)
-            local info = ""
-            if d.range and p.range~=nil then info=info..(p.range and " IN" or " OUT") end
-            if d.pressure and p.pressure then info=info.." !" end
-            if p.plate then info=info.." P" elseif p.tracked and not p.localSeen then info=info.." T" end
-            info = info:match("^%s*(.*)$")
-            if p.dead then row.info:SetText("DEAD " .. info)
-            elseif d.health then showHealthText(row.info, unit, p.hp, info)
-            else row.info:SetText(info) end
-            row.info:SetTextColor(p.pressure and d.pressure and 1 or .85,p.pressure and d.pressure and .4 or .85,.85)
+            if p.dead then
+                row.info:SetText("Dead")
+            elseif d.health then
+                showHealthText(row.info, unit, p.hp)
+            else
+                row.info:SetText("")
+            end
+            if healthShown then row.info:SetTextColor(1,1,1) else row.info:SetTextColor(.78,.78,.78) end
             row.target:SetShown(p.target==true)
             row.focus:SetShown(p.focus==true)
             row.pressure:SetShown(d.pressure and p.pressure==true)
-            row:SetAlpha(p.plate and (p.range==false and .9 or 1) or p.localSeen and 1 or live and .9 or d.inactiveOpacity/100)
+            row:SetAlpha(d.range and p.range==false and .72 or live and 1 or d.inactiveOpacity/100)
             if not frozen then row:Show() end
         elseif not frozen then row:Hide() end
     end
     if frozen then self.footer:SetText("Roster locked during combat")
     elseif #rows==0 then self.footer:SetText("Waiting for readable scoreboard...")
     else
-        self.footer:SetText(("%d-%d / %d%s%s"):format(self.offset+1,math.min(self.offset+d.maxRows,#rows),#rows,
+        self.footer:SetText(("%d-%d / %d%s%s"):format(self.offset+1,math.min(self.offset+40,#rows),#rows,
             source.unknown>0 and (" | "..source.unknown.." unresolved") or "",
             not V.preview and not V.scoreFresh and " | roster unconfirmed" or ""))
     end

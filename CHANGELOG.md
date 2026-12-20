@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0-alpha.5
+- Replace the enemy list with a compact raid-style grid, five players per column by default.
+- Class-colored live health, dark unknown-health frames, dedicated name and health labels, and compact corner indicators.
+- Configurable frame width, height and rows per column; display up to 40 enemies without scrolling.
+- Keep secure targeting, focus and combat-locked positions.
+
 ## 0.1.0-alpha.4
 - Add secure right-click focus by name, alongside existing left-click targeting.
 - Show readable healer roles and observed Warsong Gulch flag auras when available.

@@ -1,6 +1,6 @@
 # NativeVersus
 
-NativeVersus displays battleground rosters and team composition in World of Warcraft: Forever.
+NativeVersus displays enemy battleground rosters in a compact raid-style grid, with team composition, in World of Warcraft: Forever.
 
 - View available team roster and class information.
 - Observe visible nameplates, health, power, spell range and targeting activity when the game exposes them.
