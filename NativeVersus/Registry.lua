@@ -80,5 +80,6 @@ function R:clearLive()
     for _, row in ipairs(self.rows) do
         row.localSeen, row.tracked, row.unit, row.dead = nil, nil, nil, nil
         row.range, row.target, row.focus, row.pressure, row.targets, row.plate = nil, nil, nil, nil, nil, nil
+        row.flag, row.observedHealer = nil, nil
     end
 end

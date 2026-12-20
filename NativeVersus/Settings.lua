@@ -6,6 +6,7 @@ local options={
     {"health","Health bars"},{"power","Power bars"},{"icons","Class icons"},
     {"composition","Team composition"},{"range","Spell range indicator"},
     {"focusFire","Observed friendly target counts"},{"pressure","Incoming targeting"},
+    {"roles","Healer indicators"},{"flags","Flag carrier indicators"},
     {"diagnostics","Runtime diagnostics"}
 }
 local function run(command) SlashCmdList.NATIVEVERSUS(command) end
@@ -25,7 +26,7 @@ function S:create()
     for i,option in ipairs(options) do
         local key,label=option[1],option[2]
         local check=CreateFrame("CheckButton",nil,panel,"UICheckButtonTemplate")
-        check:SetPoint("TOPLEFT",16,-42-(i-1)*27)
+        check:SetPoint("TOPLEFT",16+math.floor((i-1)/7)*230,-42-((i-1)%7)*27)
         local text=check:CreateFontString(nil,"ARTWORK","GameFontHighlight")
         text:SetPoint("LEFT",check,"RIGHT",3,0)
         text:SetText(label)
@@ -40,10 +41,10 @@ function S:create()
         self.controls[key]=check
     end
     local spellLabel=panel:CreateFontString(nil,"ARTWORK","GameFontNormal")
-    spellLabel:SetPoint("TOPLEFT",16,-343)
+    spellLabel:SetPoint("TOPLEFT",16,-243)
     spellLabel:SetText("Reference spell ID (0 = disabled)")
     local edit=CreateFrame("EditBox",nil,panel,"InputBoxTemplate")
-    edit:SetPoint("TOPLEFT",20,-366)
+    edit:SetPoint("TOPLEFT",20,-266)
     edit:SetSize(125,26)
     edit:SetAutoFocus(false)
     edit:SetNumeric(true)
@@ -61,16 +62,16 @@ function S:create()
         b:SetText(text)
         b:SetScript("OnClick",function() run(command);S:refresh() end)
     end
-    button("Preview 10",16,-410,"preview 10")
-    button("Preview 40",137,-410,"preview 40")
-    button("Stop preview",258,-410,"preview off")
-    button("Reset position",16,-442,"reset")
-    button("Diagnostics",137,-442,"diagnostics show")
+    button("Preview 10",16,-310,"preview 10")
+    button("Preview 40",137,-310,"preview 40")
+    button("Stop preview",258,-310,"preview off")
+    button("Reset position",16,-342,"reset")
+    button("Diagnostics",137,-342,"diagnostics show")
     local hint=panel:CreateFontString(nil,"ARTWORK","GameFontDisableSmall")
-    hint:SetPoint("TOPLEFT",16,-477)
+    hint:SetPoint("TOPLEFT",16,-377)
     hint:SetWidth(390)
     hint:SetJustifyH("LEFT")
-    hint:SetText("Use /nv for width, scale, row height, visible rows and sorting. Range and identity availability depend on the Forever client.")
+    hint:SetText("Use /nv for width, scale, row height, row gap, inactive opacity, visible rows and sorting. Role and flag indicators require readable game data.")
     panel:SetScript("OnShow",function() S:refresh() end)
     self.category=Settings.RegisterCanvasLayoutCategory(panel,"NativeVersus")
     Settings.RegisterAddOnCategory(self.category)

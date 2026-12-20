@@ -2,7 +2,8 @@ local _, V = ...
 V.defaults = { enabled = true, locked = false, scale = 1, width = 300,
     rowHeight = 22, maxRows = 15, health = true, power = false, icons = true,
     composition = true, pressure = true, focusFire = true, range = true, spell = 0,
-    sort = "scoreboard", diagnostics = false }
+    sort = "scoreboard", diagnostics = false, roles = true, flags = true,
+    rowGap = 1, inactiveOpacity = 78 }
 V.stats = {}
 function V.note(key)
     if V.db and V.db.diagnostics then
@@ -46,6 +47,8 @@ function V.initDB()
     V.db.rowHeight = math.max(18, math.min(36, V.db.rowHeight))
     V.db.maxRows = math.floor(math.max(5, math.min(40, V.db.maxRows)))
     V.db.scale = math.max(.6, math.min(1.5, V.db.scale))
+    V.db.rowGap = math.floor(math.max(0, math.min(8, V.db.rowGap)))
+    V.db.inactiveOpacity = math.floor(math.max(30, math.min(100, V.db.inactiveOpacity)))
 end
 function V.color(class)
     local c = RAID_CLASS_COLORS and RAID_CLASS_COLORS[class or ""]

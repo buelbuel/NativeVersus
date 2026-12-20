@@ -3,6 +3,8 @@
 NativeVersus displays battleground rosters and team composition in World of Warcraft: Forever.
 
 - View observed nameplates, health, power, spell range and targeting activity.
+- Left-click to target, right-click to focus. Roster positions lock during combat.
+- Healer and flag carrier indicators appear when readable game data confirms them.
 - Unavailable values appear as unknown. Observations do not establish exact distance.
 
 ## Installation and use

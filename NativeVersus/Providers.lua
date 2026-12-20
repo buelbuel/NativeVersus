@@ -4,6 +4,14 @@ V.Providers = P
 P.plates = {}
 local function numberField(t, key) return V.plain(t[key], "number") end
 local function textField(t, key) return V.plain(t[key], "string") end
+local flagSpells = {23333, 23335}
+local function flagCarrier(unit)
+    if not C_UnitAuras or not C_UnitAuras.GetUnitAuraBySpellID then return end
+    for _, spell in ipairs(flagSpells) do
+        local aura = V.plain(V.call(C_UnitAuras.GetUnitAuraBySpellID, unit, spell), "table")
+        if aura and numberField(aura, "spellId") == spell then return true end
+    end
+end
 function P:scoreboard()
     local n = V.read(GetNumBattlefieldScores, "number")
     local team = V.read(GetBattlefieldArenaFaction, "number")
@@ -18,6 +26,10 @@ function P:scoreboard()
             local entry = { index = i, name = V.fullName(textField(s, "name")),
                 guid = textField(s, "guid"), team = numberField(s, "faction"),
                 class = textField(s, "classToken") }
+            local role = numberField(s, "roleAssigned")
+            if role ~= nil and Enum and Enum.LFGRole and role == Enum.LFGRole.Healer then
+                entry.healer = true
+            end
             if entry.guid == "" then entry.guid = nil end
             if entry.team ~= 0 and entry.team ~= 1 then incomplete = true end
             scores[#scores + 1] = entry
@@ -73,7 +85,11 @@ function P:observe(unit, localSource, friendlyTarget)
     if unit == "focus" then row.focus = true end
     if friendlyTarget then row.targets = (row.targets or 0) + 1 end
     -- Keep only the readable unit token, never store restricted combat values.
-    if not row.unit then row.unit = unit end
+    if not row.unit then
+        row.unit = unit
+        if V.db.flags then row.flag = flagCarrier(unit) end
+        if V.db.roles then row.observedHealer = V.read(UnitGroupRolesAssigned, "string", unit) == "HEALER" end
+    end
     if row.dead == nil then row.dead = V.read(UnitIsDeadOrGhost, "boolean", unit) end
     if row.range == nil and localSource and V.db.range and V.db.spell > 0 and C_Spell then
         row.range = V.read(C_Spell.IsSpellInRange, "boolean", V.db.spell, unit)

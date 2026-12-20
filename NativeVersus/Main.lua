@@ -101,7 +101,8 @@ local function preview(n)
         data.rows[i]={name=names[j]..(i>9 and " "..i or ""),class=class,
             localSeen=seen,plate=seen and i%4~=0,tracked=not seen and i%2==0,hp=seen and (100-i*7%85)/100 or nil,
             power=seen and .55 or nil,target=i==1,focus=i==2,
-            pressure=i==4,targets=seen and i%4+1 or nil,dead=i==5}
+            pressure=i==4,targets=seen and i%4+1 or nil,dead=i==5,
+            healer=i==2 or i==5,flag=i==7}
         if seen then data.rows[i].range=i%4~=0 end
     end
     V.previewData=data;V.preview=true;U.offset=0;U:render()
@@ -109,7 +110,7 @@ end
 local function say(msg) print("|cffffd100NativeVersus:|r "..msg) end
 local function settings()
     say("options, preview [10|15|40|off], enable, disable, lock, unlock, reset, diagnostics [on|off|show], set <key> <value>")
-    say("Settings: scale, width, rowHeight, maxRows, health, power, icons, composition, pressure, focusFire, range, spell (ID), sort (scoreboard/class/name)")
+    say("Settings: scale, width, rowHeight, rowGap (0-8), inactiveOpacity (30-100), maxRows, health, power, icons, composition, pressure, focusFire, roles, flags, range, spell (ID), sort (scoreboard/class/name)")
 end
 SLASH_NATIVEVERSUS1="/nv"
 SLASH_NATIVEVERSUS2="/nativeversus"

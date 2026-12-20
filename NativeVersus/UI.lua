@@ -80,16 +80,32 @@ local function createRow(parent)
     row.icon:SetSize(16,16)
     row.icon:SetPoint("LEFT",2,0)
     row.name = label(row.overlay)
-    row.name:SetPoint("LEFT",21,0)
+    row.marker = label(row.overlay)
+    row.marker:SetPoint("LEFT",21,0)
+    row.name:SetPoint("LEFT",row.marker,"RIGHT",0,0)
     row.name:SetJustifyH("LEFT")
     row.info = label(row.overlay)
-    row.info:SetPoint("RIGHT",-5,0)
+    row.count = label(row.overlay, "GameFontNormalSmall")
+    row.count:SetWidth(22)
+    row.count:SetPoint("RIGHT",-4,0)
+    row.count:SetJustifyH("CENTER")
+    row.info:SetPoint("RIGHT",row.count,"LEFT",-3,0)
     row.name:SetPoint("RIGHT",row.info,"LEFT",-5,0)
     row.target = row.overlay:CreateTexture(nil,"OVERLAY")
     row.target:SetColorTexture(.95,.75,.2,1)
     row.target:SetWidth(2)
     row.target:SetPoint("TOPLEFT")
     row.target:SetPoint("BOTTOMLEFT")
+    row.focus = row.overlay:CreateTexture(nil,"OVERLAY")
+    row.focus:SetColorTexture(.3,.8,1,1)
+    row.focus:SetWidth(2)
+    row.focus:SetPoint("TOPRIGHT")
+    row.focus:SetPoint("BOTTOMRIGHT")
+    row.pressure = row.overlay:CreateTexture(nil,"OVERLAY")
+    row.pressure:SetColorTexture(1,.2,.2,1)
+    row.pressure:SetHeight(2)
+    row.pressure:SetPoint("BOTTOMLEFT",2,0)
+    row.pressure:SetPoint("BOTTOMRIGHT",-2,0)
     row:SetScript("OnEnter",function(self)
         local d = self.data
         if not d then return end
@@ -100,7 +116,9 @@ local function createRow(parent)
         if d.targets then GameTooltip:AddLine("Observed friendly targets: "..d.targets) end
         if d.pressure then GameTooltip:AddLine("Targets you (observed)",1,.4,.4) end
         if d.focus then GameTooltip:AddLine("Current focus") end
-        if self.clickName then GameTooltip:AddLine("Left-click to target",.8,.8,.8)
+        if V.db.roles and (d.healer or d.observedHealer) then GameTooltip:AddLine("Healer (reported role)",.45,1,.6) end
+        if V.db.flags and d.flag then GameTooltip:AddLine("Flag carrier (observed aura)",1,.85,.25) end
+        if self.clickName then GameTooltip:AddLine("Left-click: Target | Right-click: Focus",.8,.8,.8)
         elseif not V.preview then GameTooltip:AddLine("Targeting unavailable for this row",.7,.7,.7) end
         GameTooltip:AddLine("Detection does not imply distance or line of sight",.7,.7,.7,true)
         GameTooltip:Show()
@@ -119,7 +137,7 @@ local function bindClick(row, p)
         local button = CreateFrame("Button", nil, row, "SecureActionButtonTemplate")
         button:SetAllPoints(row)
         button:SetFrameLevel(row.overlay:GetFrameLevel()+1)
-        button:RegisterForClicks("LeftButtonDown", "LeftButtonUp")
+        button:RegisterForClicks("LeftButtonDown", "LeftButtonUp", "RightButtonDown", "RightButtonUp")
         button:SetScript("OnEnter", function() row:GetScript("OnEnter")(row) end)
         button:SetScript("OnLeave", function() GameTooltip:Hide() end)
         row.click = button
@@ -128,6 +146,8 @@ local function bindClick(row, p)
     if name ~= row.clickName then
         row.click:SetAttribute("type1", name and "macro" or nil)
         row.click:SetAttribute("macrotext1", name and ("/targetexact " .. name) or nil)
+        row.click:SetAttribute("type2", name and "macro" or nil)
+        row.click:SetAttribute("macrotext2", name and ("/focus " .. name) or nil)
         row.clickName = name
     end
     row.click:SetShown(name ~= nil)
@@ -272,12 +292,12 @@ function U:render()
         end
         row.data=p
         if p then
-            if not frozen and (row.layoutTop~=top or row.layoutHeight~=d.rowHeight) then
+            if not frozen and (row.layoutTop~=top or row.layoutHeight~=d.rowHeight or row.layoutGap~=d.rowGap) then
                 row:ClearAllPoints()
                 row:SetPoint("TOPLEFT",f,"TOPLEFT",8,-top-(i-1)*d.rowHeight)
                 row:SetPoint("TOPRIGHT",f,"TOPRIGHT",-8,-top-(i-1)*d.rowHeight)
-                row:SetHeight(d.rowHeight-1)
-                row.layoutTop,row.layoutHeight=top,d.rowHeight
+                row:SetHeight(d.rowHeight-d.rowGap)
+                row.layoutTop,row.layoutHeight,row.layoutGap=top,d.rowHeight,d.rowGap
             end
             local r,g,b=V.color(p.class)
             local live=p.localSeen or p.tracked
@@ -288,11 +308,17 @@ function U:render()
                 row.icon:SetTexCoord(unpack(CLASS_ICON_TCOORDS[p.class]))
             else row.icon:Hide() end
             if not frozen and row.layoutIcons~=d.icons then
-                row.name:ClearAllPoints()
-                row.name:SetPoint("LEFT",row.overlay,"LEFT",d.icons and 21 or 5,0)
-                row.name:SetPoint("RIGHT",row.info,"LEFT",-5,0)
+                row.marker:ClearAllPoints()
+                row.marker:SetPoint("LEFT",row.overlay,"LEFT",d.icons and 21 or 5,0)
                 row.layoutIcons=d.icons
             end
+            local markers = ""
+            if d.roles and (p.healer or p.observedHealer) then markers = "|cff62dc86+|r " end
+            if d.flags and p.flag then markers = markers .. "|cffffd34fFLAG|r " end
+            row.marker:SetText(markers)
+            local count = d.focusFire and p.targets or nil
+            row.count:SetText(count and tostring(count) or "")
+            if count and count >= 3 then row.count:SetTextColor(1,.48,.25) else row.count:SetTextColor(.95,.95,.95) end
             -- A token may have been reassigned since the last roster refresh.
             -- Recheck its readable identity before handing values to the widgets.
             local unit = p.unit
@@ -303,9 +329,7 @@ function U:render()
             updateBar(row.power, d.power, unit, p.power, UnitPower, UnitPowerMax)
             local info = ""
             if d.range and p.range~=nil then info=info..(p.range and " IN" or " OUT") end
-            if d.focusFire and p.targets then info=info.." ["..p.targets.."]" end
             if d.pressure and p.pressure then info=info.." !" end
-            if p.focus then info=info.." F" end
             if p.plate then info=info.." P" elseif p.tracked and not p.localSeen then info=info.." T" end
             info = info:match("^%s*(.*)$")
             if p.dead then row.info:SetText("DEAD " .. info)
@@ -313,7 +337,9 @@ function U:render()
             else row.info:SetText(info) end
             row.info:SetTextColor(p.pressure and d.pressure and 1 or .85,p.pressure and d.pressure and .4 or .85,.85)
             row.target:SetShown(p.target==true)
-            row:SetAlpha(p.plate and (p.range==false and .9 or 1) or p.localSeen and 1 or live and .9 or .78)
+            row.focus:SetShown(p.focus==true)
+            row.pressure:SetShown(d.pressure and p.pressure==true)
+            row:SetAlpha(p.plate and (p.range==false and .9 or 1) or p.localSeen and 1 or live and .9 or d.inactiveOpacity/100)
             if not frozen then row:Show() end
         elseif not frozen then row:Hide() end
     end

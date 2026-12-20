@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0-alpha.4
+- Add secure right-click focus by name, alongside existing left-click targeting.
+- Show readable healer roles and observed Warsong Gulch flag auras when available.
+- Distinguish target, focus, incoming targeting and observed friendly target counts.
+- Add configurable row gap and inactive opacity; preview the new indicators.
+
 ## 0.1.0-alpha.3
 - Add secure left-click exact-name targeting for uniquely identified enemies, prepared outside combat.
 - Keep visible roster identities and layout fixed during combat while updating live observations.

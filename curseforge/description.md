@@ -4,6 +4,8 @@ NativeVersus displays battleground rosters and team composition in World of Warc
 
 - View available team roster and class information.
 - Observe visible nameplates, health, power, spell range and targeting activity when the game exposes them.
+- Left-click to target, right-click to focus. Roster positions lock during combat.
+- Healer and Warsong Gulch flag carrier indicators appear when readable game data confirms them.
 - Unknown information is marked unavailable; observations do not establish exact distance.
 
 Use `/nv options` to configure the addon or `/nv preview 10` to preview the roster. This is an early development release.
