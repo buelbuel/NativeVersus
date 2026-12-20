@@ -1,5 +1,5 @@
 # NativeVersus
 
-Know your opposition.
+PvP awareness addon for World of Warcraft: Forever. In development.
 
-A standalone PvP awareness addon for World of Warcraft: Forever.
+Part of [NativeSuite](https://github.com/buelbuel/NativeSuite).
