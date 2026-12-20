@@ -100,11 +100,37 @@ local function createRow(parent)
         if d.targets then GameTooltip:AddLine("Observed friendly targets: "..d.targets) end
         if d.pressure then GameTooltip:AddLine("Targets you (observed)",1,.4,.4) end
         if d.focus then GameTooltip:AddLine("Current focus") end
+        if self.clickName then GameTooltip:AddLine("Left-click to target",.8,.8,.8)
+        elseif not V.preview then GameTooltip:AddLine("Targeting unavailable for this row",.7,.7,.7) end
         GameTooltip:AddLine("Detection does not imply distance or line of sight",.7,.7,.7,true)
         GameTooltip:Show()
     end)
     row:SetScript("OnLeave",function() GameTooltip:Hide() end)
     return row
+end
+-- Prepare exact-name actions only outside combat. Never bind a recycled
+-- nameplate token, and never replace the secure click handler.
+local function bindClick(row, p)
+    local name = p and p.name
+    if V.preview or not name or R.byName[name] ~= p
+        or name:find("[%c%[%];]") then name = nil end
+    if not name and not row.click then return end
+    if not row.click then
+        local button = CreateFrame("Button", nil, row, "SecureActionButtonTemplate")
+        button:SetAllPoints(row)
+        button:SetFrameLevel(row.overlay:GetFrameLevel()+1)
+        button:RegisterForClicks("LeftButtonDown", "LeftButtonUp")
+        button:SetScript("OnEnter", function() row:GetScript("OnEnter")(row) end)
+        button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        row.click = button
+        U.secureRows = true
+    end
+    if name ~= row.clickName then
+        row.click:SetAttribute("type1", name and "macro" or nil)
+        row.click:SetAttribute("macrotext1", name and ("/targetexact " .. name) or nil)
+        row.clickName = name
+    end
+    row.click:SetShown(name ~= nil)
 end
 function U:create()
     local f = CreateFrame("Frame","NativeVersusFrame",UIParent,"BackdropTemplate")
@@ -120,6 +146,7 @@ function U:create()
     f:EnableMouse(true)
     f:EnableMouseWheel(true)
     f:SetScript("OnMouseWheel",function(_,delta)
+        if U.secureRows and InCombatLockdown() then return end
         U.offset = math.max(0,math.min(U.maxOffset or 0,U.offset-delta))
         U:render()
     end)
@@ -196,9 +223,19 @@ function U:layout()
 end
 function U:render()
     local d,f = V.db,self.frame
-    if not d.enabled or (not V.active and not V.preview) then f:Hide(); return end
+    local frozen = self.secureRows and InCombatLockdown()
+    if not d.enabled or (not V.active and not V.preview) then
+        if not frozen then f:Hide() end
+        return
+    end
+    if frozen and not f:IsShown() then return end
     local source = V.preview and V.previewData or R
     local rows = source.rows
+    local byKey
+    if frozen then
+        byKey = {}
+        for _, p in ipairs(rows) do if p.key then byKey[p.key] = p end end
+    end
     local detected,plates=0,0
     for _,p in ipairs(rows) do
         if p.localSeen then detected=detected+1 end
@@ -216,16 +253,26 @@ function U:render()
             c:SetAlpha(n>0 and 1 or .35)
         end
     end
-    self.maxOffset = math.max(0,#rows-d.maxRows)
-    self.offset=math.min(self.offset,self.maxOffset)
-    local visible=math.max(1,math.min(d.maxRows,#rows))
-    local height=top+visible*d.rowHeight+23
-    if f:GetHeight()~=height then f:SetHeight(height) end
+    if not frozen then
+        self.maxOffset = math.max(0,#rows-d.maxRows)
+        self.offset=math.min(self.offset,self.maxOffset)
+        local visible=math.max(1,math.min(d.maxRows,#rows))
+        local height=top+visible*d.rowHeight+23
+        if f:GetHeight()~=height then f:SetHeight(height) end
+    end
     for i,row in ipairs(self.rows) do
-        local p = i<=d.maxRows and rows[i+self.offset]
+        local p
+        if frozen then
+            local identity = row.identity
+            if identity then p = byKey[identity.key] or identity end
+        else
+            p = i<=d.maxRows and rows[i+self.offset] or nil
+            row.identity = p and {key=p.key, name=p.name, class=p.class} or nil
+            if not InCombatLockdown() then bindClick(row, p) end
+        end
         row.data=p
         if p then
-            if row.layoutTop~=top or row.layoutHeight~=d.rowHeight then
+            if not frozen and (row.layoutTop~=top or row.layoutHeight~=d.rowHeight) then
                 row:ClearAllPoints()
                 row:SetPoint("TOPLEFT",f,"TOPLEFT",8,-top-(i-1)*d.rowHeight)
                 row:SetPoint("TOPRIGHT",f,"TOPRIGHT",-8,-top-(i-1)*d.rowHeight)
@@ -240,7 +287,7 @@ function U:render()
             if CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[p.class or ""] then
                 row.icon:SetTexCoord(unpack(CLASS_ICON_TCOORDS[p.class]))
             else row.icon:Hide() end
-            if row.layoutIcons~=d.icons then
+            if not frozen and row.layoutIcons~=d.icons then
                 row.name:ClearAllPoints()
                 row.name:SetPoint("LEFT",row.overlay,"LEFT",d.icons and 21 or 5,0)
                 row.name:SetPoint("RIGHT",row.info,"LEFT",-5,0)
@@ -267,14 +314,15 @@ function U:render()
             row.info:SetTextColor(p.pressure and d.pressure and 1 or .85,p.pressure and d.pressure and .4 or .85,.85)
             row.target:SetShown(p.target==true)
             row:SetAlpha(p.plate and (p.range==false and .9 or 1) or p.localSeen and 1 or live and .9 or .78)
-            row:Show()
-        else row:Hide() end
+            if not frozen then row:Show() end
+        elseif not frozen then row:Hide() end
     end
-    if #rows==0 then self.footer:SetText("Waiting for readable scoreboard...")
+    if frozen then self.footer:SetText("Roster locked during combat")
+    elseif #rows==0 then self.footer:SetText("Waiting for readable scoreboard...")
     else
         self.footer:SetText(("%d-%d / %d%s%s"):format(self.offset+1,math.min(self.offset+d.maxRows,#rows),#rows,
             source.unknown>0 and (" | "..source.unknown.." unresolved") or "",
             not V.preview and not V.scoreFresh and " | roster unconfirmed" or ""))
     end
-    f:Show()
+    if not frozen then f:Show() end
 end

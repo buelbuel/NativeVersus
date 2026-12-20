@@ -2,7 +2,7 @@ local name,V = ...
 local R,P,U = V.Registry,V.Providers,V.UI
 local frame = CreateFrame("Frame")
 local activeEvents = {"UPDATE_BATTLEFIELD_SCORE","PLAYER_JOINED_PVP_MATCH","PVP_MATCH_ACTIVE","PVP_MATCH_COMPLETE",
-    "NAME_PLATE_UNIT_ADDED","NAME_PLATE_UNIT_REMOVED","PLAYER_REGEN_ENABLED"}
+    "NAME_PLATE_UNIT_ADDED","NAME_PLATE_UNIT_REMOVED"}
 local tick
 local elapsed,scoreElapsed=0,0
 local function register(event)
@@ -68,6 +68,7 @@ frame:SetScript("OnEvent",function(_,event,arg)
         V.Settings:create()
         register("PLAYER_ENTERING_WORLD")
         register("PLAYER_LEAVING_WORLD")
+        register("PLAYER_REGEN_ENABLED")
         context()
         return
     end
@@ -79,7 +80,10 @@ frame:SetScript("OnEvent",function(_,event,arg)
         if token and token:match("^nameplate%d+$") then
             P.plates[token]=event=="NAME_PLATE_UNIT_ADDED" and true or nil
         end
-    elseif event=="UPDATE_BATTLEFIELD_SCORE" or event=="PLAYER_JOINED_PVP_MATCH" or event=="PVP_MATCH_ACTIVE" or event=="PVP_MATCH_COMPLETE" or event=="PLAYER_REGEN_ENABLED" then
+    elseif event=="PLAYER_REGEN_ENABLED" then
+        if V.active then updateScore(); P:refreshUnits() end
+        U:render()
+    elseif event=="UPDATE_BATTLEFIELD_SCORE" or event=="PLAYER_JOINED_PVP_MATCH" or event=="PVP_MATCH_ACTIVE" or event=="PVP_MATCH_COMPLETE" then
         updateScore()
     end
 end)
