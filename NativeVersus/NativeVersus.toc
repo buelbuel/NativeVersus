@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: NativeVersus
-## Notes: Native battleground awareness.
+## Notes: Battleground rosters, team composition and observed targeting.
 ## Author: masHugac
 ## Version: 0.1.0-alpha.1
 ## IconTexture: Interface\Icons\Ability_DualWield

@@ -1,5 +1,4 @@
 local _, V = ...
-V.version = "0.1.0-alpha.1"
 V.defaults = { enabled = true, locked = false, scale = 1, width = 300,
     rowHeight = 22, maxRows = 15, health = true, power = false, icons = true,
     composition = true, pressure = true, focusFire = true, range = true, spell = 0,
