@@ -24,8 +24,12 @@ local function art(parent, layer, atlas)
 end
 local function bar(parent, atlas)
     local b = CreateFrame("StatusBar", nil, parent)
-    b:SetStatusBarTexture(hasAtlas(atlas) and atlas or texture)
-    smooth(b:GetStatusBarTexture())
+    b:SetStatusBarTexture(texture)
+    local fill = smooth(b:GetStatusBarTexture())
+    if hasAtlas(atlas) then fill:SetAtlas(atlas) end
+    fill:SetDrawLayer("BORDER")
+    fill:SetHorizTile(true)
+    fill:SetVertTile(true)
     b:SetMinMaxValues(0, 1)
     return b
 end
@@ -76,45 +80,48 @@ end
 local function createRow(parent)
     local row = CreateFrame("Frame", nil, parent)
     row:EnableMouse(true)
-    row.bg = art(row,"BACKGROUND","raidframe-hp-bg-white")
-    row.bg:SetAllPoints()
+    local base = row:CreateTexture(nil,"BACKGROUND")
+    base:SetAllPoints()
+    base:SetColorTexture(.025,.025,.025,1)
+    row.bg = art(row,"BORDER","raidframe-hp-bg-white")
+    row.bg:SetPoint("TOPLEFT",1,-1)
+    row.bg:SetPoint("BOTTOMRIGHT",-1,1)
     row.health = bar(row,"RaidFrame-Hp-Fill")
-    row.health:SetPoint("TOPLEFT",3,-3)
-    row.health:SetPoint("BOTTOMRIGHT",-3,3)
+    row.health:SetPoint("TOPLEFT",1,-1)
+    row.health:SetPoint("BOTTOMRIGHT",-1,1)
     row.power = bar(row,"_RaidFrame-Resource-Fill")
-    row.power:SetPoint("BOTTOMLEFT",3,3)
-    row.power:SetPoint("BOTTOMRIGHT",-3,3)
+    row.power:SetPoint("BOTTOMLEFT",1,1)
+    row.power:SetPoint("BOTTOMRIGHT",-1,1)
     row.power:SetHeight(5)
     row.power:SetFrameLevel(row.health:GetFrameLevel()+1)
     row.power:SetStatusBarColor(.2,.55,.95)
     row.overlay = CreateFrame("Frame", nil, row)
     row.overlay:SetAllPoints()
     row.overlay:SetFrameLevel(row.health:GetFrameLevel()+2)
-    local border = CreateFrame("Frame",nil,row.overlay,"BackdropTemplate")
-    border:SetAllPoints()
-    border:SetBackdrop({edgeFile="Interface\\Tooltips\\UI-Tooltip-Border",edgeSize=8})
-    border:SetBackdropBorderColor(.65,.60,.50,1)
-    row.border = border
     row.icon = row.overlay:CreateTexture(nil,"ARTWORK")
     row.icon:SetTexture("Interface\\GLUES\\CHARACTERCREATE\\UI-CHARACTERCREATE-CLASSES")
     row.icon:SetSize(13,13)
-    row.icon:SetPoint("TOPLEFT",4,-4)
+    row.icon:SetPoint("TOPLEFT",3,-3)
+    row.role = row.overlay:CreateTexture(nil,"ARTWORK",nil,1)
+    row.role:SetSize(15,15)
+    row.role:SetPoint("TOPLEFT",2,-2)
+    row.role:Hide()
     row.name = label(row.overlay)
-    row.name:SetPoint("TOPLEFT",20,-5)
-    row.name:SetPoint("TOPRIGHT",-5,-5)
+    row.name:SetPoint("TOPLEFT",19,-4)
+    row.name:SetPoint("TOPRIGHT",-4,-4)
     row.name:SetJustifyH("LEFT")
     row.name:SetWordWrap(false)
     row.name:SetShadowColor(0,0,0,1)
     row.name:SetShadowOffset(1,-1)
     row.info = label(row.overlay)
-    row.info:SetPoint("BOTTOM",0,9)
+    row.info:SetPoint("CENTER",0,-6)
     row.info:SetShadowColor(0,0,0,1)
     row.info:SetShadowOffset(1,-1)
     row.marker = label(row.overlay)
-    row.marker:SetPoint("BOTTOMLEFT",5,8)
+    row.marker:SetPoint("BOTTOMLEFT",3,4)
     row.count = label(row.overlay, "GameFontNormalSmall")
     row.count:SetWidth(15)
-    row.count:SetPoint("BOTTOMRIGHT",-4,8)
+    row.count:SetPoint("BOTTOMRIGHT",-3,4)
     row.count:SetJustifyH("CENTER")
     row.count:SetShadowColor(0,0,0,1)
     row.count:SetShadowOffset(1,-1)
@@ -127,25 +134,18 @@ local function createRow(parent)
         row.target:SetPoint("TOPRIGHT")
     end
     row.target:SetIgnoreParentAlpha(true)
-    row.focus = art(row.overlay,"OVERLAY","RaidFrame-TargetFrame")
-    if hasAtlas("RaidFrame-TargetFrame") then
-        row.focus:SetDesaturated(true)
-        row.focus:SetVertexColor(.3,.8,1)
-        row.focus:SetAllPoints()
-    else
-        row.focus:SetVertexColor(.3,.8,1)
-        row.focus:SetWidth(2)
-        row.focus:SetPoint("TOPRIGHT",0,-2)
-        row.focus:SetPoint("BOTTOMRIGHT",0,2)
-    end
-    row.pressure = art(row.overlay,"OVERLAY","RaidFrame-AgroFrame")
-    if hasAtlas("RaidFrame-AgroFrame") then row.pressure:SetAllPoints()
-    else
-        row.pressure:SetVertexColor(1,.2,.2)
-        row.pressure:SetHeight(2)
-        row.pressure:SetPoint("BOTTOMLEFT")
-        row.pressure:SetPoint("BOTTOMRIGHT")
-    end
+    row.target:SetVertexColor(1,.82,.22,1)
+    -- Only the selected enemy receives a full outline. Focus and pressure
+    -- use small distinct corner/edge markers rather than competing frames.
+    row.focus = row.overlay:CreateTexture(nil,"OVERLAY",nil,3)
+    row.focus:SetColorTexture(.25,.78,1,1)
+    row.focus:SetSize(5,5)
+    row.focus:SetPoint("TOPRIGHT",-2,-2)
+    row.pressure = row.overlay:CreateTexture(nil,"OVERLAY",nil,3)
+    row.pressure:SetColorTexture(1,.20,.16,1)
+    row.pressure:SetHeight(2)
+    row.pressure:SetPoint("BOTTOMLEFT",1,1)
+    row.pressure:SetPoint("BOTTOMRIGHT",-1,1)
     row.target:Hide()
     row.focus:Hide()
     row.pressure:Hide()
@@ -196,6 +196,35 @@ local function bindClick(row, p)
     end
     row.click:SetShown(name ~= nil)
 end
+-- The same eight raid-border textures used by Blizzard's raid container.
+-- One frame per visual column, not one tooltip border per player.
+local function createColumn(parent)
+    local f=CreateFrame("Frame",nil,parent)
+    f:SetFrameLevel(parent:GetFrameLevel())
+    local bg=f:CreateTexture(nil,"BACKGROUND")
+    bg:SetAllPoints()
+    bg:SetColorTexture(.025,.025,.025,.96)
+    local function piece(file,w,h)
+        local t=smooth(f:CreateTexture(nil,"ARTWORK"))
+        t:SetTexture("Interface\\RaidFrame\\RaidBorder-"..file)
+        t:SetSize(w,h)
+        return t
+    end
+    local tl=piece("UpperLeft",16,16);tl:SetPoint("TOPLEFT",-2,0)
+    local tr=piece("UpperRight",16,16);tr:SetPoint("TOPRIGHT")
+    local bl=piece("BottomLeft",16,16);bl:SetPoint("BOTTOMLEFT",-2,0)
+    local br=piece("BottomRight",16,16);br:SetPoint("BOTTOMRIGHT")
+    local top=piece("UpperMiddle",1,8)
+    top:SetPoint("TOPLEFT",tl,"TOPRIGHT",0,.5);top:SetPoint("TOPRIGHT",tr,"TOPLEFT",0,.5);top:SetHorizTile(true)
+    local bottom=piece("BottomMiddle",1,8)
+    bottom:SetPoint("BOTTOMLEFT",bl,"BOTTOMRIGHT",0,-2);bottom:SetPoint("BOTTOMRIGHT",br,"BOTTOMLEFT",0,-2);bottom:SetHorizTile(true)
+    local left=piece("Left",8,1)
+    left:SetPoint("TOPLEFT",tl,"BOTTOMLEFT",-.5,0);left:SetPoint("BOTTOMLEFT",bl,"TOPLEFT",-.5,0);left:SetVertTile(true)
+    local right=piece("Right",8,1)
+    right:SetPoint("TOPRIGHT",tr,"BOTTOMRIGHT",1,0);right:SetPoint("BOTTOMRIGHT",br,"TOPRIGHT",1,0);right:SetVertTile(true)
+    f:Hide()
+    return f
+end
 function U:create()
     local f = CreateFrame("Frame","NativeVersusFrame",UIParent)
     self.frame = f
@@ -212,10 +241,17 @@ function U:create()
     local header = CreateFrame("Frame",nil,f)
     header:SetPoint("TOPLEFT",8,-7)
     header:SetPoint("TOPRIGHT",-8,-7)
-    header:SetHeight(21)
-    local headerBG=art(header,"BACKGROUND","raidframe-hp-bg-white")
-    headerBG:SetAllPoints()
-    headerBG:SetVertexColor(.12,.12,.12,.9)
+    header:SetHeight(18)
+    local panel=CreateFrame("Frame",nil,f,"BackdropTemplate")
+    panel:SetFrameLevel(f:GetFrameLevel())
+    panel:SetPoint("TOPLEFT",5,-3)
+    panel:SetPoint("TOPRIGHT",-5,-3)
+    panel:SetBackdrop({bgFile="Interface\\Tooltips\\UI-Tooltip-Background",
+        edgeFile="Interface\\Tooltips\\UI-Tooltip-Border",edgeSize=8,
+        insets={left=2,right=2,top=2,bottom=2}})
+    panel:SetBackdropColor(.045,.045,.045,.96)
+    panel:SetBackdropBorderColor(.65,.60,.50,1)
+    self.headerPanel=panel
     header:EnableMouse(true)
     header:RegisterForDrag("LeftButton")
     header:SetScript("OnDragStart",function()
@@ -226,23 +262,20 @@ function U:create()
         local a,_,b,x,y = f:GetPoint()
         V.db.anchor = {a,b,x,y}
     end)
-    self.title = label(header,"GameFontNormal")
+    self.title = label(header,"GameFontNormalSmall")
     self.title:SetPoint("LEFT",5,0)
-    self.title:SetText("NativeVersus")
+    self.title:SetText("Enemies")
     self.map = label(header)
     self.map:SetPoint("RIGHT",-5,0)
     self.map:SetPoint("LEFT",self.title,"RIGHT",8,0)
     self.map:SetJustifyH("RIGHT")
-    self.summary = label(f)
-    self.summary:SetPoint("TOPLEFT",9,-31)
-    self.summary:SetPoint("RIGHT",-9,0)
-    self.summary:SetJustifyH("LEFT")
+
     self.comp = {}
     for t = 1,2 do
         local line = CreateFrame("Frame",nil,f)
-        line:SetPoint("TOPLEFT",9,-46-(t-1)*17)
-        line:SetPoint("TOPRIGHT",-9,-46-(t-1)*17)
-        line:SetHeight(16)
+        line:SetPoint("TOPLEFT",10,-25-(t-1)*15)
+        line:SetPoint("TOPRIGHT",-10,-25-(t-1)*15)
+        line:SetHeight(15)
         line.prefix = label(line)
         line.prefix:SetPoint("LEFT")
         line.prefix:SetText(t==1 and "Ally" or "Enemy")
@@ -262,6 +295,7 @@ function U:create()
     end
     self.footer = label(f,"GameFontDisableSmall")
     self.footer:SetPoint("BOTTOMLEFT",9,7)
+    self.columns={}
     for i=1,40 do self.rows[i]=createRow(f) end
     f:Hide()
     self:layout()
@@ -296,10 +330,12 @@ function U:render()
         if p.localSeen then detected=detected+1 end
     end
     self.map:SetText(V.preview and "Preview" or (V.read(GetRealZoneText,"string") or "Battleground"))
-    self.summary:SetText(("%d allies  /  %d enemies  /  %d seen"):format(source.friendCount,source.enemyCount,detected))
-    local top = d.composition and 83 or 48
+    self.title:SetText(("Enemies %d  ·  %d seen"):format(source.enemyCount,detected))
+    local top = d.composition and 62 or 30
+    if not frozen then self.headerPanel:SetHeight(top-10) end
     for t,line in ipairs(self.comp) do
         line:SetShown(d.composition)
+        line.prefix:SetText(t==1 and ("Ally "..source.friendCount) or ("Enemy "..source.enemyCount))
         local counts = t==1 and source.friendly or source.enemy
         for i,c in ipairs(line.cells) do
             local n = counts[classes[i]] or 0
@@ -314,22 +350,39 @@ function U:render()
         local visible = math.max(1,math.min(40,#rows-self.offset))
         local columns = math.ceil(visible/d.rowsPerColumn)
         local lanes = math.min(visible,d.rowsPerColumn)
-        columnGap = math.max(4,d.rowGap)
+        columnGap = math.max(10,d.rowGap+6)
         gridWidth = columns*d.frameWidth+(columns-1)*columnGap
-        local width = math.max(280,gridWidth+16)
+        local width = math.max(310,gridWidth+16)
         gridLeft = math.floor((width-gridWidth)/2)
         local height = top+lanes*d.frameHeight+(lanes-1)*d.rowGap+23
         if f:GetWidth()~=width then
             f:SetWidth(width)
             for _,line in ipairs(self.comp) do
                 for i,c in ipairs(line.cells) do
-                    c:SetSize((width-65)/9,16)
+                    c:SetSize((width-83)/9,15)
                     c:ClearAllPoints()
-                    c:SetPoint("LEFT",43+(i-1)*(width-65)/9,0)
+                    c:SetPoint("LEFT",62+(i-1)*(width-83)/9,0)
                 end
             end
         end
         if f:GetHeight()~=height then f:SetHeight(height) end
+        for col=1,columns do
+            local group=self.columns[col]
+            if not group then group=createColumn(f);self.columns[col]=group end
+            local count=math.min(d.rowsPerColumn,#rows-self.offset-(col-1)*d.rowsPerColumn)
+            if count>0 then
+                local x=gridLeft+(col-1)*(d.frameWidth+columnGap)
+                local h=count*d.frameHeight+(count-1)*d.rowGap
+                if group.x~=x or group.top~=top or group.w~=d.frameWidth or group.h~=h then
+                    group:ClearAllPoints()
+                    group:SetPoint("TOPLEFT",f,"TOPLEFT",x-3,-top+3)
+                    group:SetSize(d.frameWidth+6,h+6)
+                    group.x,group.top,group.w,group.h=x,top,d.frameWidth,h
+                end
+                group:Show()
+            else group:Hide() end
+        end
+        for col=columns+1,#self.columns do self.columns[col]:Hide() end
     end
     for i,row in ipairs(self.rows) do
         local p
@@ -361,17 +414,25 @@ function U:render()
             if CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[p.class or ""] then
                 row.icon:SetTexCoord(unpack(CLASS_ICON_TCOORDS[p.class]))
             else row.icon:Hide() end
-            if not frozen and row.layoutIcons~=d.icons then
-                row.name:ClearAllPoints()
-                row.name:SetPoint("TOPLEFT",row.overlay,"TOPLEFT",d.icons and 20 or 5,-5)
-                row.name:SetPoint("TOPRIGHT",row.overlay,"TOPRIGHT",-5,-5)
-                row.layoutIcons=d.icons
+            local healer = d.roles and (p.healer or p.observedHealer)
+            local roleAtlas = healer and GetMicroIconForRole and GetMicroIconForRole("HEALER")
+            local showRole = roleAtlas and hasAtlas(roleAtlas)
+            row.role:SetShown(not not showRole)
+            if showRole then
+                row.role:SetAtlas(roleAtlas)
+                row.icon:Hide()
             end
-            local markers = ""
-            if d.roles and (p.healer or p.observedHealer) then markers = "|cff62dc86+|r" end
+            local hasIcon = d.icons or showRole
+            if row.layoutIcons~=hasIcon then
+                row.name:ClearAllPoints()
+                row.name:SetPoint("TOPLEFT",row.overlay,"TOPLEFT",hasIcon and 19 or 4,-4)
+                row.name:SetPoint("TOPRIGHT",row.overlay,"TOPRIGHT",-4,-4)
+                row.layoutIcons=hasIcon
+            end
+            local markers = healer and not showRole and "|cff62dc86+|r" or ""
             if d.flags and p.flag then markers = markers .. "|TInterface\\Icons\\INV_BannerPVP_01:11:11|t" end
             row.marker:SetText(markers)
-            local count = d.focusFire and p.targets or nil
+            local count = d.focusFire and not p.dead and p.targets or nil
             row.count:SetText(count and tostring(count) or "")
             if count and count >= 3 then row.count:SetTextColor(1,.48,.25) else row.count:SetTextColor(.95,.95,.95) end
             -- A token may have been reassigned since the last roster refresh.
@@ -386,7 +447,7 @@ function U:render()
             elseif p.dead then
                 row.bg:SetVertexColor(.10,.10,.10,1)
             else
-                row.bg:SetVertexColor(.12+r*.12,.12+g*.12,.12+b*.12,1)
+                row.bg:SetVertexColor(.075+r*.095,.075+g*.095,.075+b*.095,1)
             end
             if unit and d.health then V.note(healthShown and "health displayed" or "health unavailable") end
             local powerShown = updateBar(row.power, d.power and not p.dead, unit, p.power, UnitPower, UnitPowerMax)
@@ -396,18 +457,27 @@ function U:render()
                 local color = PowerBarColor and PowerBarColor[powerToken or "MANA"]
                 if color then row.power:SetStatusBarColor(color.r,color.g,color.b) end
             end
+            if row.powerLayout~=d.power and not frozen then
+                row.health:SetPoint("BOTTOMRIGHT",-1,d.power and 7 or 1)
+                row.powerLayout=d.power
+            end
             if p.dead then
                 row.info:SetText("Dead")
-            elseif d.health then
+            elseif d.health and healthShown then
                 showHealthText(row.info, unit, p.hp)
             else
                 row.info:SetText("")
             end
             if healthShown then row.info:SetTextColor(1,1,1) else row.info:SetTextColor(.78,.78,.78) end
             row.target:SetShown(p.target==true)
-            row.focus:SetShown(p.focus==true and p.target~=true)
+            row.focus:SetShown(p.focus==true)
             row.pressure:SetShown(d.pressure and p.pressure==true)
-            row:SetAlpha(d.range and p.range==false and .72 or live and 1 or d.inactiveOpacity/100)
+            -- Fade content, not the opaque backing; world text must not bleed through.
+            local opacity=d.range and p.range==false and .72 or live and 1 or d.inactiveOpacity/100
+            row.bg:SetAlpha(opacity)
+            row.health:SetAlpha(opacity)
+            row.power:SetAlpha(opacity)
+            row.overlay:SetAlpha(opacity)
             if not frozen then row:Show() end
         elseif not frozen then row:Hide() end
     end

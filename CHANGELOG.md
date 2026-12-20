@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-alpha.7
+- Replace individual tooltip borders with Blizzard raid-border artwork around compact five-player columns.
+- Apply native raid fill atlases directly to status-bar textures; use a separate power lane, opaque backing, and more compact team header.
+- Keep unavailable health empty, use native healer role artwork when available, and distinguish target, focus and incoming targeting without competing full borders.
+
 ## 0.1.0-alpha.6
 - Use Blizzard raid-frame health, background, resource, target and incoming-targeting artwork; native borders and a transparent roster container.
 - Give player names the full top line and move targeting counts to the bottom corner; simplify unknown and dead states.
