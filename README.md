@@ -1,5 +1,12 @@
 # NativeVersus
 
-PvP awareness addon for World of Warcraft: Forever. In development.
+NativeVersus displays battleground rosters and team composition in World of Warcraft: Forever.
+
+- View observed nameplates, health, power, spell range and targeting activity.
+- Unavailable values appear as unknown. Observations do not establish exact distance.
+
+## Installation and use
+
+This addon is in development. Copy the `NativeVersus` folder into `Interface/AddOns` and enable it. Use `/nv options` to configure the roster, `/nv preview 10` to preview it and `/nv preview off` to close the preview.
 
 Part of [NativeSuite](https://github.com/buelbuel/NativeSuite).
