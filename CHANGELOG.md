@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-alpha.2
+- Render live enemy health and optional power using native status bars and permitted percentage formatting, including restricted values when the client supports them.
+- Recheck readable unit identity before displaying live values; unavailable values remain unknown.
+- Increase roster contrast and readability.
+
 ## 0.1.0-alpha.1
 - Initial standalone battleground roster, composition, identity reconciliation and detection.
 - Native roster frame, preview, settings commands and opt-in diagnostics.

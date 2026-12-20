@@ -78,7 +78,7 @@ function R:find(guid, name)
 end
 function R:clearLive()
     for _, row in ipairs(self.rows) do
-        row.localSeen, row.tracked, row.hp, row.power, row.dead = nil, nil, nil, nil, nil
+        row.localSeen, row.tracked, row.unit, row.dead = nil, nil, nil, nil
         row.range, row.target, row.focus, row.pressure, row.targets, row.plate = nil, nil, nil, nil, nil, nil
     end
 end

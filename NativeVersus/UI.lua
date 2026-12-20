@@ -13,6 +13,50 @@ local function bar(parent)
     b:SetMinMaxValues(0, 1)
     return b
 end
+-- Only native presentation APIs receive secret health and power values.
+-- Never compare, calculate with, cache, or sort by those values.
+local function setUnitBar(bar, unit, valueAPI, maxAPI)
+    local maximum = maxAPI(unit)
+    local plainMax = V.plain(maximum, "number")
+    if plainMax and plainMax <= 0 then return false end
+    bar:SetMinMaxValues(0, maximum)
+    bar:SetValue(valueAPI(unit))
+    return true
+end
+local function updateBar(bar, enabled, unit, previewValue, valueAPI, maxAPI)
+    local shown = false
+    if enabled then
+        if unit then
+            local ok, result = pcall(setUnitBar, bar, unit, valueAPI, maxAPI)
+            shown = ok and result == true
+        elseif previewValue ~= nil then
+            bar:SetMinMaxValues(0, 1)
+            bar:SetValue(previewValue)
+            shown = true
+        end
+    end
+    bar:SetShown(shown)
+    return shown
+end
+local function showHealthText(font, unit, previewValue, suffix)
+    if unit and UnitHealthPercent and CurveConstants and CurveConstants.ScaleTo100 then
+        local ok = pcall(function()
+            font:SetFormattedText("%.0f%% %s", UnitHealthPercent(unit, true, CurveConstants.ScaleTo100), suffix)
+        end)
+        if ok then return end
+    end
+    local percent = previewValue
+    if unit then
+        local value = V.read(UnitHealth, "number", unit)
+        local maximum = V.read(UnitHealthMax, "number", unit)
+        if value and maximum and maximum > 0 then percent = value / maximum end
+    end
+    if percent ~= nil then
+        font:SetFormattedText("%.0f%% %s", percent * 100, suffix)
+    else
+        font:SetText("-- " .. suffix)
+    end
+end
 local function createRow(parent)
     local row = CreateFrame("Frame", nil, parent)
     row:EnableMouse(true)
@@ -26,6 +70,7 @@ local function createRow(parent)
     row.power:SetPoint("BOTTOMLEFT", 19, 1)
     row.power:SetPoint("BOTTOMRIGHT", -1, 1)
     row.power:SetHeight(2)
+    row.power:SetFrameLevel(row.health:GetFrameLevel()+1)
     row.power:SetStatusBarColor(.2,.55,.95)
     row.overlay = CreateFrame("Frame", nil, row)
     row.overlay:SetAllPoints()
@@ -190,7 +235,7 @@ function U:render()
             local r,g,b=V.color(p.class)
             local live=p.localSeen or p.tracked
             row.name:SetText(p.name or "Unknown name")
-            row.name:SetTextColor(r,g,b)
+            if live then row.name:SetTextColor(1,1,1) else row.name:SetTextColor(r,g,b) end
             row.icon:SetShown(d.icons)
             if CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[p.class or ""] then
                 row.icon:SetTexCoord(unpack(CLASS_ICON_TCOORDS[p.class]))
@@ -201,20 +246,27 @@ function U:render()
                 row.name:SetPoint("RIGHT",row.info,"LEFT",-5,0)
                 row.layoutIcons=d.icons
             end
-            row.health:SetShown(d.health and p.hp~=nil)
-            if p.hp~=nil then row.health:SetValue(p.hp); row.health:SetStatusBarColor(r,g,b,.45) end
-            row.power:SetShown(d.power and p.power~=nil)
-            if p.power~=nil then row.power:SetValue(p.power) end
-            local info = p.dead and "DEAD" or (d.health and p.hp~=nil and ("%d%%"):format(math.floor(p.hp*100+.5)) or "--")
+            -- A token may have been reassigned since the last roster refresh.
+            -- Recheck its readable identity before handing values to the widgets.
+            local unit = p.unit
+            if unit and V.Providers:matchUnit(unit) ~= p then unit = nil end
+            local healthShown = updateBar(row.health, d.health, unit, p.hp, UnitHealth, UnitHealthMax)
+            if healthShown then row.health:SetStatusBarColor(r,g,b,.65) end
+            if unit and d.health then V.note(healthShown and "health displayed" or "health unavailable") end
+            updateBar(row.power, d.power, unit, p.power, UnitPower, UnitPowerMax)
+            local info = ""
             if d.range and p.range~=nil then info=info..(p.range and " IN" or " OUT") end
             if d.focusFire and p.targets then info=info.." ["..p.targets.."]" end
             if d.pressure and p.pressure then info=info.." !" end
             if p.focus then info=info.." F" end
             if p.plate then info=info.." P" elseif p.tracked and not p.localSeen then info=info.." T" end
-            row.info:SetText(info)
+            info = info:match("^%s*(.*)$")
+            if p.dead then row.info:SetText("DEAD " .. info)
+            elseif d.health then showHealthText(row.info, unit, p.hp, info)
+            else row.info:SetText(info) end
             row.info:SetTextColor(p.pressure and d.pressure and 1 or .85,p.pressure and d.pressure and .4 or .85,.85)
             row.target:SetShown(p.target==true)
-            row:SetAlpha(p.plate and (p.range==false and .8 or 1) or p.localSeen and .85 or live and .65 or .35)
+            row:SetAlpha(p.plate and (p.range==false and .9 or 1) or p.localSeen and 1 or live and .9 or .78)
             row:Show()
         else row:Hide() end
     end

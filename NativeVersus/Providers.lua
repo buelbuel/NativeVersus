@@ -54,31 +54,26 @@ function P:seedPlates()
         end
     end
 end
-local function ratio(unit, getValue, getMax)
-    local value = V.read(getValue, "number", unit)
-    local max = V.read(getMax, "number", unit)
-    if value and max and max > 0 then return math.max(0, math.min(1, value / max)) end
-end
-function P:observe(unit, localSource, friendlyTarget)
+function P:matchUnit(unit)
     if V.read(UnitExists, "boolean", unit) ~= true
         or V.read(UnitIsPlayer, "boolean", unit) ~= true then return end
     -- The scoreboard establishes enemy membership. Attackability is not required
     -- because dead, immune, or otherwise non-attackable players still belong to it.
     local guid = V.read(UnitGUID, "string", unit)
     if guid == "" then guid = nil end
-    local row = R:find(guid, V.unitName(unit))
-    if not row then V.note("unmatched hostile unit"); return end
+    return R:find(guid, V.unitName(unit))
+end
+function P:observe(unit, localSource, friendlyTarget)
+    local row = self:matchUnit(unit)
+    if not row then return end
     V.note("matched hostile unit")
     if localSource then row.localSeen = true else row.tracked = true end
     if unit:match("^nameplate%d+$") then row.plate = true end
     if unit == "target" then row.target = true end
     if unit == "focus" then row.focus = true end
     if friendlyTarget then row.targets = (row.targets or 0) + 1 end
-    if row.hp == nil and V.db.health then
-        row.hp = ratio(unit, UnitHealth, UnitHealthMax)
-        if row.hp ~= nil then V.note("health readable") else V.note("health unavailable") end
-    end
-    if row.power == nil and V.db.power then row.power = ratio(unit, UnitPower, UnitPowerMax) end
+    -- Keep only the readable unit token, never store restricted combat values.
+    if not row.unit then row.unit = unit end
     if row.dead == nil then row.dead = V.read(UnitIsDeadOrGhost, "boolean", unit) end
     if row.range == nil and localSource and V.db.range and V.db.spell > 0 and C_Spell then
         row.range = V.read(C_Spell.IsSpellInRange, "boolean", V.db.spell, unit)
