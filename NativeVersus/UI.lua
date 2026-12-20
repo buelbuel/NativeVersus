@@ -156,7 +156,12 @@ local function createRow(parent)
         GameTooltip:SetText(d.name or "Unknown name")
         GameTooltip:AddLine(d.plate and "Visible nameplate" or d.localSeen and "Observed via target, focus or mouseover" or d.tracked and "Observed via teammate" or "Not currently detected",1,1,1)
         if not self.healthAvailable and V.db.health and not d.dead then GameTooltip:AddLine("Health unavailable",.7,.7,.7) end
-        if d.range ~= nil then GameTooltip:AddLine(d.range and "Reference spell in range" or "Reference spell out of range") end
+        if V.db.range then
+            if d.range == true then GameTooltip:AddLine("Reference spell in range",.45,1,.6)
+            elseif d.range == false then GameTooltip:AddLine("Reference spell out of range",1,.75,.35)
+            elseif V.db.spell == 0 and not V.preview then GameTooltip:AddLine("Set a reference spell: /nv set spell <ID>",.7,.7,.7)
+            else GameTooltip:AddLine("Spell range unknown",.7,.7,.7) end
+        end
         if d.targets then GameTooltip:AddLine("Observed friendly targets: "..d.targets) end
         if d.pressure then GameTooltip:AddLine("Targets you (observed)",1,.4,.4) end
         if d.focus then GameTooltip:AddLine("Current focus") end
@@ -408,8 +413,13 @@ function U:render()
             end
             local r,g,b=V.color(p.class)
             local live=p.localSeen or p.tracked
+            local outOfRange=d.range and p.range==false and not p.dead
+            local inRange=d.range and p.range==true and not p.dead
             row.name:SetText(p.name or "Unknown name")
-            row.name:SetTextColor(1,1,1)
+            if p.dead then row.name:SetTextColor(.65,.65,.65)
+            elseif outOfRange then row.name:SetTextColor(.77,.77,.77)
+            elseif live or inRange then row.name:SetTextColor(1,1,1)
+            else row.name:SetTextColor(.65,.65,.65) end
             row.icon:SetShown(d.icons)
             if CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[p.class or ""] then
                 row.icon:SetTexCoord(unpack(CLASS_ICON_TCOORDS[p.class]))
@@ -447,7 +457,7 @@ function U:render()
             elseif p.dead then
                 row.bg:SetVertexColor(.10,.10,.10,1)
             else
-                row.bg:SetVertexColor(.075+r*.095,.075+g*.095,.075+b*.095,1)
+                row.bg:SetVertexColor(.055+r*.055,.055+g*.055,.055+b*.055,1)
             end
             if unit and d.health then V.note(healthShown and "health displayed" or "health unavailable") end
             local powerShown = updateBar(row.power, d.power and not p.dead, unit, p.power, UnitPower, UnitPowerMax)
@@ -461,23 +471,35 @@ function U:render()
                 row.health:SetPoint("BOTTOMRIGHT",-1,d.power and 7 or 1)
                 row.powerLayout=d.power
             end
+            -- Use a readable status label instead of relying on opacity alone.
             if p.dead then
                 row.info:SetText("Dead")
+                row.info:SetTextColor(.75,.75,.75)
+            elseif outOfRange then
+                row.info:SetText("Out of range")
+                row.info:SetTextColor(1,.75,.35)
+            elseif not live and not inRange then
+                row.info:SetText("Not seen")
+                row.info:SetTextColor(.68,.68,.68)
             elseif d.health and healthShown then
                 showHealthText(row.info, unit, p.hp)
+                row.info:SetTextColor(1,1,1)
             else
                 row.info:SetText("")
             end
-            if healthShown then row.info:SetTextColor(1,1,1) else row.info:SetTextColor(.78,.78,.78) end
             row.target:SetShown(p.target==true)
             row.focus:SetShown(p.focus==true)
             row.pressure:SetShown(d.pressure and p.pressure==true)
-            -- Fade content, not the opaque backing; world text must not bleed through.
-            local opacity=d.range and p.range==false and .72 or live and 1 or d.inactiveOpacity/100
+            -- Fade bars independently, keeping labels and targeting indicators legible.
+            local opacity=outOfRange and .32 or (live or inRange) and 1 or d.inactiveOpacity/100
             row.bg:SetAlpha(opacity)
             row.health:SetAlpha(opacity)
             row.power:SetAlpha(opacity)
-            row.overlay:SetAlpha(opacity)
+            row.overlay:SetAlpha(1)
+            row.icon:SetDesaturated(outOfRange or (not live and not inRange) or p.dead==true)
+            row.role:SetDesaturated(outOfRange or (not live and not inRange) or p.dead==true)
+            row.icon:SetAlpha(outOfRange and .65 or (live or inRange) and 1 or d.inactiveOpacity/100)
+            row.role:SetAlpha(outOfRange and .65 or (live or inRange) and 1 or d.inactiveOpacity/100)
             if not frozen then row:Show() end
         elseif not frozen then row:Hide() end
     end

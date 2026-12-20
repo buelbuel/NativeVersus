@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-alpha.8
+- Strongly fade confirmed out-of-range health and power bars and label them explicitly, keeping names and selection indicators readable.
+- Distinguish undetected enemies from confirmed out-of-range enemies; show range uncertainty in tooltips.
+- Check the configured reference spell on observed teammate target tokens as well as local unit tokens, when permitted.
+
 ## 0.1.0-alpha.7
 - Replace individual tooltip borders with Blizzard raid-border artwork around compact five-player columns.
 - Apply native raid fill atlases directly to status-bar textures; use a separate power lane, opaque backing, and more compact team header.

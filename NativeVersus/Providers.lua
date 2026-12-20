@@ -91,7 +91,7 @@ function P:observe(unit, localSource, friendlyTarget)
         if V.db.roles then row.observedHealer = V.read(UnitGroupRolesAssigned, "string", unit) == "HEALER" end
     end
     if row.dead == nil then row.dead = V.read(UnitIsDeadOrGhost, "boolean", unit) end
-    if row.range == nil and localSource and V.db.range and V.db.spell > 0 and C_Spell then
+    if row.range == nil and not row.dead and V.db.range and V.db.spell > 0 and C_Spell then
         row.range = V.read(C_Spell.IsSpellInRange, "boolean", V.db.spell, unit)
     end
     if V.db.pressure and V.read(UnitIsUnit, "boolean", unit .. "target", "player") == true then

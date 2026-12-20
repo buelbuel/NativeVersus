@@ -103,7 +103,7 @@ local function preview(n)
             power=seen and .55 or nil,target=i==1,focus=i==2,
             pressure=i==4,targets=seen and i~=5 and i%4+1 or nil,dead=i==5,
             healer=i==2 or i==5,flag=i==7}
-        if seen then data.rows[i].range=i%4~=0 end
+        if seen and i~=5 and i%7~=0 then data.rows[i].range=i%4~=0 end
     end
     V.previewData=data;V.preview=true;U.offset=0;U:render()
 end
