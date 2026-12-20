@@ -1,9 +1,9 @@
 local _, V = ...
-V.defaults = { enabled = true, locked = false, scale = 1, frameWidth = 120,
+V.defaults = { enabled = true, locked = false, scale = 1, frameWidth = 132,
     frameHeight = 40, rowsPerColumn = 5, health = true, power = false, icons = true,
     composition = true, pressure = true, focusFire = true, range = true, spell = 0,
     sort = "scoreboard", diagnostics = false, roles = true, flags = true,
-    rowGap = 1, inactiveOpacity = 78 }
+    rowGap = 3, inactiveOpacity = 85 }
 V.stats = {}
 function V.note(key)
     if V.db and V.db.diagnostics then

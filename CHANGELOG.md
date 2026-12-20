@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0-alpha.6
+- Use Blizzard raid-frame health, background, resource, target and incoming-targeting artwork; native borders and a transparent roster container.
+- Give player names the full top line and move targeting counts to the bottom corner; simplify unknown and dead states.
+- Adopt the same Blizzard vertical Settings layout, proxy settings, sliders and controls as NativeInterface and NativeEconomy.
+- Keep all addons standalone and preserve secure targeting and combat-locked roster positions.
+
 ## 0.1.0-alpha.5
 - Replace the enemy list with a compact raid-style grid, five players per column by default.
 - Class-colored live health, dark unknown-health frames, dedicated name and health labels, and compact corner indicators.

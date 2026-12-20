@@ -99,7 +99,7 @@ local function preview(n)
         data.enemy[class]=(data.enemy[class] or 0)+1
         local seen=i%3~=0
         data.rows[i]={name=names[j]..(i>9 and " "..i or ""),class=class,
-            localSeen=seen,plate=seen and i%4~=0,tracked=not seen and i%2==0,hp=seen and (100-i*7%85)/100 or nil,
+            localSeen=seen,plate=seen and i%4~=0,tracked=not seen and i%2==0,hp=seen and (i==5 and 0 or (100-i*7%85)/100) or nil,
             power=seen and .55 or nil,target=i==1,focus=i==2,
             pressure=i==4,targets=seen and i%4+1 or nil,dead=i==5,
             healer=i==2 or i==5,flag=i==7}
@@ -108,6 +108,17 @@ local function preview(n)
     V.previewData=data;V.preview=true;U.offset=0;U:render()
 end
 local function say(msg) print("|cffffd100NativeVersus:|r "..msg) end
+function V.setOption(key,value)
+    if InCombatLockdown() then say("Configuration unavailable during combat."); return end
+    if type(value)~=type(V.defaults[key]) then return end
+    if V.db[key]==value then return end
+    V.db[key]=value
+    V.initDB()
+    U:layout()
+    context()
+    if V.active then updateScore() end
+    U:render()
+end
 local function settings()
     say("options, preview [10|15|40|off], enable, disable, lock, unlock, reset, diagnostics [on|off|show], set <key> <value>")
     say("Settings: scale, frameWidth, frameHeight, rowsPerColumn (3-10), rowGap (0-8), inactiveOpacity (30-100), health, power, icons, composition, pressure, focusFire, roles, flags, range, spell (ID), sort (scoreboard/class/name)")
@@ -151,11 +162,6 @@ SlashCmdList.NATIVEVERSUS=function(msg)
         elseif type(default)=="number" then value=tonumber(rest)
         elseif arg=="sort" and (rest=="scoreboard" or rest=="class" or rest=="name") then value=rest end
         if value==nil then say("Invalid setting value.");return end
-        V.db[arg]=value
-        V.initDB()
-        U:layout()
-        context()
-        if V.active then updateScore() end
-        U:render()
+        V.setOption(arg,value)
     else settings() end
 end
