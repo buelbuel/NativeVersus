@@ -9,7 +9,7 @@ NativeVersus displays enemy battleground rosters in a compact raid-style grid, w
 
 ## Installation and use
 
-This addon is in development. Copy the `NativeVersus` folder into `Interface/AddOns` and enable it. Use `/nv options` to configure the roster, `/nv preview 10` to preview it and `/nv preview off` to close the preview.
+This addon is in development. Copy the `NativeVersus` folder into `Interface/AddOns` and enable it. Click NativeVersus in the addon compartment or use `/nv options` to configure the roster, `/nv preview 10` to preview it and `/nv preview off` to close the preview.
 
 ## Battleground objectives and history
 

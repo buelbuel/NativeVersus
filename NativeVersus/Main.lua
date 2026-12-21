@@ -226,3 +226,8 @@ SlashCmdList.NATIVEVERSUS=function(msg)
         V.Settings.controls[arg]:SetValue(value)
     else settings() end
 end
+
+-- Blizzard's addon compartment is available outside battlegrounds, too.
+function NativeVersus_OpenOptions()
+    SlashCmdList.NATIVEVERSUS("options")
+end

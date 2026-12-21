@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.1.0-alpha.9
+- Add a native addon compartment launcher that opens NativeVersus settings.
+
 ## 0.1.0-alpha.8
 - Strongly fade confirmed out-of-range health and power bars and label them explicitly, keeping names and selection indicators readable.
 - Distinguish undetected enemies from confirmed out-of-range enemies; show range uncertainty in tooltips.
