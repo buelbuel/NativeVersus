@@ -12,16 +12,22 @@ Target: 1.60.1, interface 16001. Source examined on 2026-12-19; no installed cli
 - [NamePlateDocumentation.lua](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/NamePlateDocumentation.lua): C_NamePlate.GetNamePlates.
 - [Blizzard naming announcement](https://worldofwarcraft.blizzard.com/en-us/news/24304161/crea-un-nome-solo-tuo-su-wow-forever): combined first name and surname unique within a region. Use exact complete names, never short names. UnitName two-return representation is independently reported in [ATT issue 2630](https://github.com/ATTWoWAddon/AllTheThings/issues/2630).
 
+## Implemented in 0.1.0-alpha.8
+
+- After checking unit identity, the UI passes health and optional power directly to native status bars. It tries native percentage formatting for health. Only readable numbers enter Lua arithmetic. Failed calls leave the bar hidden or the percentage unknown.
+- For unique, eligible full names, secure action buttons bind left-click to `/targetexact` and right-click to `/focus` outside combat. Combat freezes roster positions and bindings while observations continue to update.
+- Set a reference spell with `/nv set spell <ID>`. Local units and observed teammate targets can supply a readable range result. Only an explicit false result fades the bars and marks a living enemy out of range. Unknown range and undetected enemies remain distinct.
+- Readable role data can identify healers. The flag indicator checks observed Warsong Gulch auras 23333 and 23335.
+
 ## Runtime validation required
 - Scoreboard visibility during preparation/combat and after reload; filtering, update timing, name separator and team assignment.
 - Nameplate lifecycle events and frame token property during reload; target/focus/mouseover and group target tokens.
-- Readability of identity, health, power, range, death and target relationships per unit source. No attempt to convert secret values; secret health is currently not rendered.
-- Secure targeting: deferred until exact full-name targeting syntax and combat behavior can be tested. No secure frames or protected targeting in this alpha.
+- Readability of identity, health, power, range, death and target relationships per unit source. Check native rendering with restricted values and the fallback when the client refuses a call.
 - [Camelot scoreboard](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_PVPMatch/Camelot/PVPMatchScoreboard.lua) confirms RequestBattlefieldScoreData, UPDATE_BATTLEFIELD_SCORE and PLAYER_JOINED_PVP_MATCH; runtime timing remains unverified.
-- [SecureTemplates.lua](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_FrameXML/SecureTemplates.lua) confirms native target, focus, and macro actions exist. Exact full-name targeting and stable secure row binding in combat remain unverified.
+- [SecureTemplates.lua](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_FrameXML/SecureTemplates.lua) confirms native target, focus, and macro actions exist. Verify full-name targeting and focus, including names with spaces, combat lockdown and rebinding after combat.
 
 ## Behavior reference
 [Battlegrounds Enemies Forever](https://www.curseforge.com/wow/addons/battlegrounds-enemies) reports similar roster and detection behavior on 1.60.1. Only public feature descriptions consulted; no implementation copied.
 
 ## Limitations
-A one-team, empty, or incomplete scoreboard snapshot does not replace the last usable roster. It is marked unconfirmed until a complete two-team snapshot returns. Full roster availability cannot be guaranteed if Blizzard filters the score view. Ambiguous names without readable GUIDs remain unresolved. Friendly target counts are observed lower bounds, not team-wide truth. No exact distance, stealth detection, cooldown/aura tracking, spec inference, or combat-log fallback.
+A one-team, empty, or incomplete scoreboard snapshot does not replace the last usable roster. It is marked unconfirmed until a complete two-team snapshot returns. Full roster availability cannot be guaranteed if Blizzard filters the score view. Ambiguous names without readable GUIDs remain unresolved. Friendly target counts are observed lower bounds, not team-wide truth. No exact distance, stealth detection, cooldown or general aura tracking, spec inference, or combat-log fallback.
