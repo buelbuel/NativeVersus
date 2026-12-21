@@ -21,8 +21,14 @@ Both **Battleground objectives** and **Record completed matches** are enabled by
 
 ## Roster settings
 
-- Choose **Native** for Blizzard raid artwork or **Modern** for flat bars and a blue-edged header. **Compact mode** hides team composition and uses 104 × 32 rows without gaps. Turn it off to restore your dimensions and composition preference.
+- The grid follows Edit Mode raid dimensions. Disable **Match raid frame size** to use custom dimensions. **Compact mode** uses 72 × 36 frames and hides composition.
+- Full opacity indicates confirmed spell range when range checks are enabled. Unknown range uses 80%, confirmed out of range uses 50%, and unobserved enemies default to 30%. Dead enemies show Blizzard’s localized dead label. Missing health hides the bar and leaves the name in class color.
+- **Seen** counts distinct enemies observed locally or through teammate targets. Hover for the source, range and targeting details.
 - Choose **Reference spell** from known offensive spells with range checks, or enter `/nv set spell <ID>`. Choose **None** to clear it. An unreadable check leaves range unknown.
 - **Reset settings** (`/nv defaults`) restores roster defaults and clears the spell. **Reset position** (`/nv reset`) moves only the roster. Change settings outside combat.
+
+## Investigating zero seen
+
+Use `/nv diagnostics on`, then `/nv diagnostics show` while the issue is visible and again after respawning or leaving combat. Use `/nv diagnostics off` to stop. Each source shows matched tokens divided by observed tokens. Multiple tokens can refer to one enemy. Plate events and API rejections accumulate since enabling diagnostics or reloading. The report contains no player names or GUIDs.
 
 Part of [NativeSuite](https://github.com/buelbuel/NativeSuite).

@@ -5,7 +5,7 @@ local activeEvents = {"UPDATE_BATTLEFIELD_SCORE","PLAYER_JOINED_PVP_MATCH","PVP_
     "NAME_PLATE_UNIT_ADDED","NAME_PLATE_UNIT_REMOVED","PLAYER_TARGET_CHANGED","PLAYER_FOCUS_CHANGED",
     "UPDATE_MOUSEOVER_UNIT","UNIT_TARGET","GROUP_ROSTER_UPDATE","UNIT_HEALTH","UNIT_MAXHEALTH",
     "UNIT_POWER_UPDATE","UNIT_MAXPOWER","UNIT_DISPLAYPOWER","UNIT_AURA","UNIT_FLAGS","UNIT_NAME_UPDATE",
-    "PLAYER_REGEN_DISABLED","BATTLEGROUND_OBJECTIVES_UPDATE","BATTLEGROUND_POINTS_UPDATE",
+    "PLAYER_DEAD","PLAYER_ALIVE","PLAYER_UNGHOST","PLAYER_REGEN_DISABLED","BATTLEGROUND_OBJECTIVES_UPDATE","BATTLEGROUND_POINTS_UPDATE",
     "UPDATE_UI_WIDGET","UPDATE_ALL_UI_WIDGETS"}
 local tick,ticker,scorePending,layoutPending
 local nextScore,nextPoll,objectivePending
@@ -100,12 +100,15 @@ frame:SetScript("OnEvent",function(_,event,arg,second)
         register("PLAYER_ENTERING_WORLD")
         register("PLAYER_LEAVING_WORLD")
         register("PLAYER_REGEN_ENABLED")
+        register("EDIT_MODE_LAYOUTS_UPDATED")
         context()
         return
     end
     if V.db and V.db.diagnostics then V.note("event: "..event) end
     if event=="PLAYER_ENTERING_WORLD" then leave();context()
     elseif event=="PLAYER_LEAVING_WORLD" then leave()
+    elseif event=="EDIT_MODE_LAYOUTS_UPDATED" then
+        if V.db.raidSize and not InCombatLockdown() then U:render() end
     elseif event=="NAME_PLATE_UNIT_ADDED" or event=="NAME_PLATE_UNIT_REMOVED" then
         local token=V.plain(arg,"string")
         if token and token:match("^nameplate%d+$") then
@@ -113,8 +116,9 @@ frame:SetScript("OnEvent",function(_,event,arg,second)
             P:mark(token)
         end
     elseif event=="PLAYER_REGEN_ENABLED" then
-        if V.active then scorePending,layoutPending=true,true else U:render() end
-    elseif event=="PLAYER_REGEN_DISABLED" then layoutPending=true
+        if V.active then P:markAll();scorePending,layoutPending=true,true else U:render() end
+    elseif event=="PLAYER_REGEN_DISABLED" or event=="PLAYER_DEAD" or event=="PLAYER_ALIVE" or event=="PLAYER_UNGHOST" then
+        P:markAll()
     elseif event=="GROUP_ROSTER_UPDATE" then P:markGroup()
     elseif event=="PLAYER_TARGET_CHANGED" then P:mark("target")
     elseif event=="PLAYER_FOCUS_CHANGED" then P:mark("focus")
@@ -175,7 +179,7 @@ function V.setOption(key,value)
 end
 local function settings()
     say("options, history, session, preview [10|15|40|off], enable, disable, lock, unlock, reset, defaults, diagnostics [on|off|show], set <key> <value>")
-    say("Settings: appearance (native/modern), compact, objectives, recordMatches, scale, frameWidth, frameHeight, rowsPerColumn (3-10), rowGap (0-8), inactiveOpacity (30-100), health, power, icons, composition, pressure, focusFire, roles, flags, range, spell (ID), sort (scoreboard/class/name)")
+    say("Settings: raidSize, compact, objectives, recordMatches, scale, frameWidth, frameHeight, rowsPerColumn (3-10), rowGap (0-8), inactiveOpacity (20-40), health, power, icons, composition, pressure, focusFire, roles, flags, range, spell (ID), sort (scoreboard/class/name)")
 end
 SLASH_NATIVEVERSUS1="/nv"
 SLASH_NATIVEVERSUS2="/nativeversus"
@@ -187,11 +191,7 @@ SlashCmdList.NATIVEVERSUS=function(msg)
         if arg=="on" then V.db.diagnostics=true;V.stats={};say("Diagnostics enabled.")
         elseif arg=="off" then V.db.diagnostics=false;say("Diagnostics disabled.")
         else
-            say("Build "..tostring(select(2,GetBuildInfo())).." | Interface "..tostring(select(4,GetBuildInfo())))
-            local keys={}
-            for k in pairs(V.stats) do keys[#keys+1]=k end
-            table.sort(keys)
-            for _,k in ipairs(keys) do say(k..": "..V.stats[k]) end
+            if V.db.diagnostics then P:report(say) else say("Enable with /nv diagnostics on") end
         end
         return
     end
@@ -220,7 +220,6 @@ SlashCmdList.NATIVEVERSUS=function(msg)
         if type(default)=="boolean" then
             if rest=="on" then value=true elseif rest=="off" then value=false end
         elseif type(default)=="number" then value=tonumber(rest)
-        elseif arg=="appearance" and (rest=="native" or rest=="modern") then value=rest
         elseif arg=="sort" and (rest=="scoreboard" or rest=="class" or rest=="name") then value=rest end
         if value==nil then say("Invalid setting value.");return end
         V.Settings.controls[arg]:SetValue(value)

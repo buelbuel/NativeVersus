@@ -7,7 +7,6 @@ local classes = {"WARRIOR","PALADIN","HUNTER","ROGUE","PRIEST","SHAMAN","MAGE","
 local function label(parent, font)
     return parent:CreateFontString(nil, "OVERLAY", font or "GameFontHighlightSmall")
 end
--- Use the same native texture handling as NativeInterface.
 local function hasAtlas(name)
     return C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(name)
 end
@@ -19,16 +18,16 @@ end
 local function art(parent, layer, atlas)
     local t = smooth(parent:CreateTexture(nil,layer))
     if hasAtlas(atlas) then t:SetAtlas(atlas)
-    else t:SetColorTexture(1,1,1,1) end
+    else t:SetColorTexture(1,1,1,atlas=="RaidFrame-TargetFrame" and .2 or 1) end
     return t
 end
-local function styleBar(status,atlas,modern)
-    status:SetStatusBarTexture(modern and "Interface\\Buttons\\WHITE8X8" or texture)
+local function styleBar(status,atlas)
+    status:SetStatusBarTexture(texture)
     local fill=smooth(status:GetStatusBarTexture())
-    if not modern and hasAtlas(atlas) then fill:SetAtlas(atlas) end
+    if hasAtlas(atlas) then fill:SetAtlas(atlas) end
     fill:SetDrawLayer("BORDER")
-    fill:SetHorizTile(not modern)
-    fill:SetVertTile(not modern)
+    fill:SetHorizTile(true)
+    fill:SetVertTile(true)
 end
 local function bar(parent)
     local b = CreateFrame("StatusBar", nil, parent)
@@ -40,9 +39,11 @@ end
 local function setUnitBar(bar, unit, valueAPI, maxAPI)
     local maximum = maxAPI(unit)
     local plainMax = V.plain(maximum, "number")
-    if plainMax and plainMax <= 0 then return false end
+    if not issecretvalue(maximum) and (not plainMax or plainMax <= 0) then return false end
+    local value = valueAPI(unit)
+    if not issecretvalue(value) and type(value) ~= "number" then return false end
     bar:SetMinMaxValues(0, maximum)
-    bar:SetValue(valueAPI(unit))
+    bar:SetValue(value)
     return true
 end
 local function updateBar(bar, enabled, unit, previewValue, valueAPI, maxAPI)
@@ -60,23 +61,14 @@ local function updateBar(bar, enabled, unit, previewValue, valueAPI, maxAPI)
     bar:SetShown(shown)
     return shown
 end
-local function showHealthText(font, unit, previewValue)
-    if unit and UnitHealthPercent and CurveConstants and CurveConstants.ScaleTo100 then
-        local ok = pcall(function()
-            font:SetFormattedText("%.0f%%", UnitHealthPercent(unit, true, CurveConstants.ScaleTo100))
-        end)
-        if ok then return end
-    end
-    local percent = previewValue
-    if unit then
-        local value = V.read(UnitHealth, "number", unit)
-        local maximum = V.read(UnitHealthMax, "number", unit)
-        if value and maximum and maximum > 0 then percent = value / maximum end
-    end
-    if percent ~= nil then
-        font:SetFormattedText("%.0f%%", percent * 100)
-    else
-        font:SetText("—")
+local function healthText(font, unit, mode)
+    if mode=="perc" then
+        font:SetFormattedText("%.0f%%", UnitHealthPercent(unit,true,CurveConstants.ScaleTo100))
+    elseif mode=="health" then
+        font:SetText(UnitHealth(unit))
+    elseif mode=="losthealth" then
+        local hp,max=V.read(UnitHealth,"number",unit),V.read(UnitHealthMax,"number",unit)
+        if hp and max and max>hp then font:SetFormattedText(LOST_HEALTH,max-hp) end
     end
 end
 local function createRow(parent)
@@ -94,7 +86,7 @@ local function createRow(parent)
     row.power = bar(row)
     row.power:SetPoint("BOTTOMLEFT",1,1)
     row.power:SetPoint("BOTTOMRIGHT",-1,1)
-    row.power:SetHeight(5)
+    row.power:SetHeight(6)
     row.power:SetFrameLevel(row.health:GetFrameLevel()+1)
     row.power:SetStatusBarColor(.2,.55,.95)
     row.overlay = CreateFrame("Frame", nil, row)
@@ -105,52 +97,23 @@ local function createRow(parent)
     row.icon:SetSize(13,13)
     row.icon:SetPoint("TOPLEFT",3,-3)
     row.role = row.overlay:CreateTexture(nil,"ARTWORK",nil,1)
-    row.role:SetSize(15,15)
-    row.role:SetPoint("TOPLEFT",2,-2)
+    row.role:SetSize(17,17)
+    row.role:SetPoint("TOPLEFT",3,-2)
     row.role:Hide()
     row.name = label(row.overlay)
-    row.name:SetPoint("TOPLEFT",19,-4)
-    row.name:SetPoint("TOPRIGHT",-4,-4)
     row.name:SetJustifyH("LEFT")
     row.name:SetWordWrap(false)
-    row.name:SetShadowColor(0,0,0,1)
-    row.name:SetShadowOffset(1,-1)
-    row.info = label(row.overlay)
-    row.info:SetPoint("CENTER",0,-6)
-    row.info:SetShadowColor(0,0,0,1)
-    row.info:SetShadowOffset(1,-1)
+    row.info = label(row.overlay,"GameFontDisable")
+    row.baseFontSize = select(2,row.info:GetFont())
     row.marker = label(row.overlay)
     row.marker:SetPoint("BOTTOMLEFT",3,4)
-    row.count = label(row.overlay, "GameFontNormalSmall")
-    row.count:SetWidth(15)
-    row.count:SetPoint("BOTTOMRIGHT",-3,4)
-    row.count:SetJustifyH("CENTER")
-    row.count:SetShadowColor(0,0,0,1)
-    row.count:SetShadowOffset(1,-1)
     row.target = art(row.overlay,"OVERLAY","RaidFrame-TargetFrame")
-    if hasAtlas("RaidFrame-TargetFrame") then row.target:SetAllPoints()
-    else
-        row.target:SetVertexColor(.98,.77,.20)
-        row.target:SetHeight(2)
-        row.target:SetPoint("TOPLEFT")
-        row.target:SetPoint("TOPRIGHT")
-    end
-    row.target:SetIgnoreParentAlpha(true)
-    row.target:SetVertexColor(1,.82,.22,1)
-    -- Only the selected enemy receives a full outline. Focus and pressure
-    -- use small distinct corner/edge markers rather than competing frames.
-    row.focus = row.overlay:CreateTexture(nil,"OVERLAY",nil,3)
-    row.focus:SetColorTexture(.25,.78,1,1)
-    row.focus:SetSize(5,5)
-    row.focus:SetPoint("TOPRIGHT",-2,-2)
-    row.pressure = row.overlay:CreateTexture(nil,"OVERLAY",nil,3)
-    row.pressure:SetColorTexture(1,.20,.16,1)
-    row.pressure:SetHeight(2)
-    row.pressure:SetPoint("BOTTOMLEFT",1,1)
-    row.pressure:SetPoint("BOTTOMRIGHT",-1,1)
-    row.target:Hide()
-    row.focus:Hide()
-    row.pressure:Hide()
+    row.target:SetAllPoints()
+    row.focus = art(row.overlay,"OVERLAY","RaidFrame-TargetFrame")
+    row.focus:SetAllPoints()
+    row.focus:SetVertexColor(.55,.8,1)
+    styleBar(row.health,"RaidFrame-Hp-Fill")
+    styleBar(row.power,"_RaidFrame-Resource-Fill")
     row:SetScript("OnEnter",function(self)
         local d = self.data
         if not d then return end
@@ -164,8 +127,8 @@ local function createRow(parent)
             elseif V.db.spell == 0 and not V.preview then GameTooltip:AddLine("Choose a reference spell in /nv options",.7,.7,.7)
             else GameTooltip:AddLine("Spell range unknown",.7,.7,.7) end
         end
-        if d.targets then GameTooltip:AddLine("Observed friendly targets: "..d.targets) end
-        if d.pressure then GameTooltip:AddLine("Targets you (observed)",1,.4,.4) end
+        if V.db.focusFire and d.targets then GameTooltip:AddLine("Observed friendly targets: "..d.targets) end
+        if V.db.pressure and d.pressure then GameTooltip:AddLine("Targets you (observed)",1,.4,.4) end
         if d.focus then GameTooltip:AddLine("Current focus") end
         if V.db.roles and (d.healer or d.observedHealer) then GameTooltip:AddLine("Healer (reported role)",.45,1,.6) end
         if V.db.flags and d.flag then GameTooltip:AddLine("Flag carrier (observed aura)",1,.85,.25) end
@@ -325,24 +288,6 @@ function U:create()
 end
 function U:layout()
     local f,d = self.frame,V.db
-    local modern=d.appearance=="modern"
-    if self.modern~=modern then
-        self.modern=modern
-        local panel=self.headerPanel
-        if modern then
-            panel:SetBackdropColor(.035,.07,.10,.98)
-            panel:SetBackdropBorderColor(.28,.64,.78,1)
-        else
-            panel:SetBackdropColor(.045,.045,.045,.96)
-            panel:SetBackdropBorderColor(.65,.60,.50,1)
-        end
-        for _,row in ipairs(self.rows) do
-            styleBar(row.health,"RaidFrame-Hp-Fill",modern)
-            styleBar(row.power,"_RaidFrame-Resource-Fill",modern)
-            if modern or not hasAtlas("raidframe-hp-bg-white") then row.bg:SetColorTexture(1,1,1,1)
-            else row.bg:SetAtlas("raidframe-hp-bg-white") end
-        end
-    end
     f:SetScale(d.scale)
     -- Grid dimensions are calculated from the visible roster in render().
     f:ClearAllPoints()
@@ -354,13 +299,7 @@ end
 local function paint(row,p,d,frozen)
     local r,g,b=V.color(p.class)
     local live=p.localSeen or p.tracked
-    local outOfRange=d.range and p.range==false and not p.dead
-    local inRange=d.range and p.range==true and not p.dead
     row.name:SetText(p.name or "Unknown name")
-    if p.dead then row.name:SetTextColor(.65,.65,.65)
-    elseif outOfRange then row.name:SetTextColor(.77,.77,.77)
-    elseif live or inRange then row.name:SetTextColor(1,1,1)
-    else row.name:SetTextColor(.65,.65,.65) end
     row.icon:SetShown(d.icons)
     if CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[p.class or ""] then
         row.icon:SetTexCoord(unpack(CLASS_ICON_TCOORDS[p.class]))
@@ -373,33 +312,26 @@ local function paint(row,p,d,frozen)
         row.role:SetAtlas(roleAtlas)
         row.icon:Hide()
     end
-    local hasIcon = d.icons or showRole
-    if row.layoutIcons~=hasIcon then
+    local inset = showRole and 20 or row.icon:IsShown() and 18 or 4
+    if row.nameInset~=inset then
         row.name:ClearAllPoints()
-        row.name:SetPoint("TOPLEFT",row.overlay,"TOPLEFT",hasIcon and 19 or 4,-4)
-        row.name:SetPoint("TOPRIGHT",row.overlay,"TOPRIGHT",-4,-4)
-        row.layoutIcons=hasIcon
+        row.name:SetPoint("TOPLEFT",row.overlay,"TOPLEFT",inset,-3)
+        row.name:SetPoint("TOPRIGHT",row.overlay,"TOPRIGHT",-3,-3)
+        row.nameInset=inset
     end
     local markers = healer and not showRole and "|cff62dc86+|r" or ""
     if d.flags and p.flag then markers = markers .. "|TInterface\\Icons\\INV_BannerPVP_01:11:11|t" end
     row.marker:SetText(markers)
-    local count = d.focusFire and not p.dead and p.targets or nil
-    row.count:SetText(count and tostring(count) or "")
-    if count and count >= 3 then row.count:SetTextColor(1,.48,.25) else row.count:SetTextColor(.95,.95,.95) end
     -- A token may have been reassigned since the last roster refresh.
     -- Recheck its readable identity before handing values to the widgets.
     local unit = p.unit
     if unit and V.Providers:matchUnit(unit) ~= p then unit = nil end
     local healthShown = updateBar(row.health, d.health and not p.dead, unit, p.hp, UnitHealth, UnitHealthMax)
     row.healthAvailable = healthShown
-    if healthShown then
-        row.health:SetStatusBarColor(r,g,b,1)
-        row.bg:SetVertexColor(.13,.13,.13,1)
-    elseif p.dead then
-        row.bg:SetVertexColor(.10,.10,.10,1)
-    else
-        row.bg:SetVertexColor(.055+r*.055,.055+g*.055,.055+b*.055,1)
-    end
+    row.health:SetStatusBarColor(r,g,b)
+    row.bg:SetVertexColor(.13,.13,.13)
+    if healthShown or p.dead then row.name:SetTextColor(1,1,1)
+    else row.name:SetTextColor(r,g,b) end
     if unit and d.health then V.note(healthShown and "health displayed" or "health unavailable") end
     local powerShown = updateBar(row.power, d.power and not p.dead, unit, p.power, UnitPower, UnitPowerMax)
     if powerShown then
@@ -409,38 +341,27 @@ local function paint(row,p,d,frozen)
         if color then row.power:SetStatusBarColor(color.r,color.g,color.b) end
     end
     if row.powerLayout~=d.power and not frozen then
-        row.health:SetPoint("BOTTOMRIGHT",-1,d.power and 7 or 1)
+        row.health:SetPoint("BOTTOMRIGHT",-1,d.power and 9 or 1)
         row.powerLayout=d.power
     end
-    -- Use a readable status label instead of relying on opacity alone.
+    row.info:SetText("")
     if p.dead then
-        row.info:SetText("Dead")
-        row.info:SetTextColor(.75,.75,.75)
-    elseif outOfRange then
-        row.info:SetText("Out of range")
-        row.info:SetTextColor(1,.75,.35)
-    elseif not live and not inRange then
-        row.info:SetText("Not seen")
-        row.info:SetTextColor(.68,.68,.68)
-    elseif d.health and healthShown then
-        showHealthText(row.info, unit, p.hp)
-        row.info:SetTextColor(1,1,1)
-    else
-        row.info:SetText("")
+        row.info:SetText(DEAD)
+    elseif healthShown then
+        local mode=DefaultCompactUnitFrameOptions and DefaultCompactUnitFrameOptions.healthText
+        if unit then pcall(healthText,row.info,unit,mode)
+        elseif mode=="perc" then row.info:SetFormattedText("%.0f%%",p.hp*100) end
     end
     row.target:SetShown(p.target==true)
-    row.focus:SetShown(p.focus==true)
-    row.pressure:SetShown(d.pressure and p.pressure==true)
-    -- Fade bars independently, keeping labels and targeting indicators legible.
-    local opacity=outOfRange and .32 or (live or inRange) and 1 or d.inactiveOpacity/100
-    row.bg:SetAlpha(opacity)
-    row.health:SetAlpha(opacity)
-    row.power:SetAlpha(opacity)
-    row.overlay:SetAlpha(1)
-    row.icon:SetDesaturated(outOfRange or (not live and not inRange) or p.dead==true)
-    row.role:SetDesaturated(outOfRange or (not live and not inRange) or p.dead==true)
-    row.icon:SetAlpha(outOfRange and .65 or (live or inRange) and 1 or d.inactiveOpacity/100)
-    row.role:SetAlpha(outOfRange and .65 or (live or inRange) and 1 or d.inactiveOpacity/100)
+    row.focus:SetShown(p.focus==true and not p.target)
+    -- Only explicit spell results select the native in/out alphas.
+    local alpha=1
+    if not p.dead then
+        if not live then alpha=d.inactiveOpacity/100
+        elseif d.range and p.range==false then alpha=.5
+        elseif d.range and p.range==nil then alpha=.8 end
+    end
+    row:SetAlpha(alpha)
 end
 
 -- Live observations never move frames or change secure bindings.
@@ -473,15 +394,23 @@ function U:render()
     end
     local detected=0
     for _,p in ipairs(rows) do
-        if p.localSeen then detected=detected+1 end
+        if p.localSeen or p.tracked then detected=detected+1 end
     end
     self.visibleRows={}
     self.detected=detected
     self.map:SetText(V.preview and "Preview" or (V.read(GetRealZoneText,"string") or "Battleground"))
     self.title:SetText(("Enemies %d  ·  %d seen"):format(source.enemyCount,detected))
     local composition=d.composition and not d.compact
-    local frameWidth=d.compact and 104 or d.frameWidth
-    local frameHeight=d.compact and 32 or d.frameHeight
+    local frameWidth,frameHeight=d.frameWidth,d.frameHeight
+    if d.compact or d.raidSize then
+        frameWidth,frameHeight=72,36
+        if not d.compact and not frozen then
+            local manager=EditModeManagerFrame
+            local raid=CompactRaidGroupTypeEnum.Raid
+            frameWidth=V.read(manager.GetRaidFrameWidth,"number",manager,raid,72) or 72
+            frameHeight=V.read(manager.GetRaidFrameHeight,"number",manager,raid,36) or 36
+        end
+    end
     local rowGap=d.compact and 0 or d.rowGap
     local top = composition and 62 or 30
     if not frozen then self.headerPanel:SetHeight(top-10) end
@@ -502,7 +431,7 @@ function U:render()
         local visible = math.max(1,math.min(40,#rows-self.offset))
         local columns = math.ceil(visible/d.rowsPerColumn)
         local lanes = math.min(visible,d.rowsPerColumn)
-        columnGap = self.modern and 4 or math.max(10,rowGap+6)
+        columnGap = rowGap+6
         gridWidth = columns*frameWidth+(columns-1)*columnGap
         local width = math.max(310,gridWidth+16)
         gridLeft = math.floor((width-gridWidth)/2)
@@ -533,7 +462,7 @@ function U:render()
                     group:SetSize(frameWidth+6,h+6)
                     group.x,group.top,group.w,group.h=x,top,frameWidth,h
                 end
-                group:SetShown(not self.modern)
+                group:Show()
             else group:Hide() end
         end
         for col=columns+1,#self.columns do self.columns[col]:Hide() end
@@ -557,6 +486,11 @@ function U:render()
                     row:ClearAllPoints()
                     row:SetPoint("TOPLEFT",f,"TOPLEFT",x,y)
                     row:SetSize(frameWidth,frameHeight)
+                    local size=row.baseFontSize*math.min(frameWidth/72,frameHeight/36)
+                    row.info:SetFontHeight(size)
+                    row.info:SetHeight(size)
+                    row.info:SetPoint("BOTTOMLEFT",3,frameHeight/3-2)
+                    row.info:SetPoint("BOTTOMRIGHT",-3,frameHeight/3-2)
                     row.layoutX,row.layoutY,row.layoutW,row.layoutH=x,y,frameWidth,frameHeight
                 end
             end
@@ -565,7 +499,7 @@ function U:render()
             if not frozen then row:Show() end
         elseif not frozen then row:Hide() end
     end
-    if frozen then self.footer:SetText("Roster locked during combat")
+    if frozen then self.footer:SetText("")
     elseif #rows==0 then self.footer:SetText("Waiting for readable scoreboard...")
     else
         self.footer:SetText(source.unknown>0 and (source.unknown.." unresolved")

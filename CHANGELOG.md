@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0-alpha.11
+- Replace the two roster styles with a compact raid grid following friendly Edit Mode dimensions and health text. Class icons default off. Custom dimensions remain available.
+- Fade whole frames by observation and spell range. Hide missing health and move observation and targeting details to tooltips.
+- Count teammate-only observations once per enemy, normalize full names with Forever’s separator and refresh observations across combat, death and resurrection.
+- Add opt-in token, identity and spell diagnostics with `/nv diagnostics show`.
+
 ## 0.1.0-alpha.10
 - Fix an invalid tooltip SetText argument when hovering battleground objectives. Use a standard title and wrapped objective line.
 

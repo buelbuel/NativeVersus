@@ -67,13 +67,22 @@ function P:seedPlates()
     end
 end
 function P:matchUnit(unit)
-    if V.read(UnitExists, "boolean", unit) ~= true
-        or V.read(UnitIsPlayer, "boolean", unit) ~= true then return end
+    local exists=V.call(UnitExists,unit)
+    if issecretvalue(exists) then return nil,"restricted" end
+    if not exists then return end
+    local player=V.call(UnitIsPlayer,unit)
+    if issecretvalue(player) then return nil,"restricted" end
+    if not player then return end
     -- The scoreboard establishes enemy membership. Attackability is not required
     -- because dead, immune, or otherwise non-attackable players still belong to it.
-    local guid = V.read(UnitGUID, "string", unit)
+    local raw = V.call(UnitGUID, unit)
+    local guid = V.plain(raw, "string")
     if guid == "" then guid = nil end
-    return R:find(guid, V.unitName(unit))
+    local name, hidden = V.unitName(unit)
+    local row = R:find(guid, name)
+    if row then return row, guid and R.byGUID[guid] and "guid" or "name" end
+    if hidden or issecretvalue(raw) then return nil, "restricted" end
+    return nil, (name or guid) and "unmatched" or "missing"
 end
 local priority={target=1,focus=2,mouseover=3}
 local function rank(unit)
@@ -122,7 +131,7 @@ function P:markGroup()
     local n=V.read(raid and GetNumGroupMembers or GetNumSubgroupMembers,"number") or 0
     for i=1,math.min(n,raid and 40 or 4) do
         local member=(raid and "raid" or "party")..i
-        if not raid or V.read(UnitIsUnit,"boolean",member,"player")==false then
+        if not raid or V.read(UnitIsUnit,"boolean",member,"player")~=true then
             local unit=member.."target"
             group[unit],dirty[unit]=true,true
         end
@@ -131,7 +140,6 @@ end
 function P:markAll()
     for unit in pairs(priority) do dirty[unit]=true end
     for unit in pairs(self.plates) do
-        if V.read(UnitExists,"boolean",unit)==false then self.plates[unit]=nil end
         dirty[unit]=true
     end
     self:markGroup()
@@ -164,7 +172,7 @@ function P:flush(full)
         owners[unit]=current
     end
     for row in pairs(changed) do
-        if row.localSeen then detected=detected-1 end
+        if row.localSeen or row.tracked then detected=detected-1 end
         row.localSeen,row.tracked,row.unit,row.dead=nil,nil,nil,nil
         row.range,row.target,row.focus,row.pressure,row.targets,row.plate=nil,nil,nil,nil,nil,nil
         row.flag,row.observedHealer=nil,nil
@@ -176,7 +184,7 @@ function P:flush(full)
                 retry[unit]=true
             end
         end
-        if row.localSeen then detected=detected+1 end
+        if row.localSeen or row.tracked then detected=detected+1 end
     end
     wipe(dirty)
     dirty,retry=retry,dirty
@@ -193,6 +201,10 @@ function P:pollRange()
         if row.unit==unit and not row.dead then
             local range
             for _,token in ipairs(row.tokens) do
+                if self:matchUnit(token)~=row then
+                    dirty[token]=true
+                    break
+                end
                 range=V.read(C_Spell.IsSpellInRange,"boolean",V.db.spell,token)
                 if range~=nil then break end
             end
@@ -202,4 +214,38 @@ function P:pollRange()
 end
 function P:checkMouseover()
     if owners.mouseover and V.read(UnitExists,"boolean","mouseover")~=true then dirty.mouseover=true end
+end
+
+-- Snapshot counts avoid counting frequent health events as distinct observations.
+function P:report(say)
+    local dead=V.read(UnitIsDeadOrGhost,"boolean","player")
+    local names,guids,seen,inRange,out=0,0,0,0,0
+    for _,row in ipairs(R.rows) do
+        if row.name then names=names+1 end
+        if row.guid then guids=guids+1 end
+        if row.unit then seen=seen+1 end
+        if row.range==true then inRange=inRange+1 elseif row.range==false then out=out+1 end
+    end
+    say(("Player %s, combat %s | enemies %d, full names %d, known GUIDs %d, seen %d"):format(
+        dead==nil and "unknown" or dead and "dead" or "alive",InCombatLockdown() and "yes" or "no",R.enemyCount,names,guids,seen))
+    local counts={guid=0,name=0,restricted=0,missing=0,unmatched=0}
+    local function scan(tokens)
+        local observed,matched=0,0
+        for unit in pairs(tokens) do
+            local row,reason=self:matchUnit(unit)
+            if reason then
+                counts[reason]=counts[reason]+1
+                observed=observed+1
+                if row then matched=matched+1 end
+            end
+        end
+        return matched.."/"..observed
+    end
+    say(("Matched/observed tokens | target %s focus %s mouse %s plates %s group %s"):format(
+        scan({target=true}),scan({focus=true}),scan({mouseover=true}),scan(self.plates),scan(group)))
+    say(("GUID %d, name %d, restricted %d, unavailable %d, unmatched (includes allies) %d"):format(
+        counts.guid,counts.name,counts.restricted,counts.missing,counts.unmatched))
+    say(("Plate events +%d/-%d | spell %s, in %d, out %d | API rejections %d"):format(
+        V.stats["event: NAME_PLATE_UNIT_ADDED"] or 0,V.stats["event: NAME_PLATE_UNIT_REMOVED"] or 0,
+        V.db.range and V.db.spell or "off",inRange,out,V.stats["API rejected"] or 0))
 end
