@@ -12,11 +12,11 @@ Target: 1.60.1, interface 16001. Source examined on 2026-12-19; no installed cli
 - [NamePlateDocumentation.lua](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/NamePlateDocumentation.lua): C_NamePlate.GetNamePlates.
 - [Blizzard naming announcement](https://worldofwarcraft.blizzard.com/en-us/news/24304161/crea-un-nome-solo-tuo-su-wow-forever): combined first name and surname unique within a region. Use exact complete names, never short names. UnitName two-return representation is independently reported in [ATT issue 2630](https://github.com/ATTWoWAddon/AllTheThings/issues/2630).
 
-## Implemented in 0.1.0-alpha.8
+## Current implementation
 
 - After checking unit identity, the UI passes health and optional power directly to native status bars. It tries native percentage formatting for health. Only readable numbers enter Lua arithmetic. Failed calls leave the bar hidden or the percentage unknown.
 - For unique, eligible full names, secure action buttons bind left-click to `/targetexact` and right-click to `/focus` outside combat. Combat freezes roster positions and bindings while observations continue to update.
-- Set a reference spell with `/nv set spell <ID>`. Local units and observed teammate targets can supply a readable range result. Only an explicit false result fades the bars and marks a living enemy out of range. Unknown range and undetected enemies remain distinct.
+- The reference spell selector reads [player spellbook skill lines](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/SpellBookDocumentation.lua), filters known active offensive spells with range checks and preserves a saved ID when the spellbook is unavailable. Manual selection uses `/nv set spell <ID>`. Local units and observed teammate targets can supply a readable range result. Only an explicit false result fades the bars and marks a living enemy out of range. Unknown range and undetected enemies remain distinct.
 - Readable role data can identify healers. The flag indicator checks observed Warsong Gulch auras 23333 and 23335.
 
 ## Runtime validation required

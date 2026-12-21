@@ -1,5 +1,5 @@
 local _, V = ...
-V.defaults = { enabled = true, locked = false, scale = 1, frameWidth = 112,
+V.defaults = { appearance = "native", compact = false, enabled = true, locked = false, scale = 1, frameWidth = 112,
     frameHeight = 42, rowsPerColumn = 5, health = true, power = false, icons = true,
     composition = true, pressure = true, focusFire = true, range = true, spell = 0,
     sort = "scoreboard", diagnostics = false, roles = true, flags = true,
@@ -43,6 +43,8 @@ function V.initDB()
     for k, value in pairs(V.defaults) do
         if type(V.db[k]) ~= type(value) then V.db[k] = value end
     end
+    if V.db.appearance~="modern" then V.db.appearance="native" end
+    if V.db.spell<0 or V.db.spell>2147483647 or V.db.spell%1~=0 then V.db.spell=0 end
     V.db.frameWidth = math.floor(math.max(104, math.min(200, V.db.frameWidth)))
     V.db.frameHeight = math.floor(math.max(32, math.min(64, V.db.frameHeight)))
     V.db.rowsPerColumn = math.floor(math.max(3, math.min(10, V.db.rowsPerColumn)))

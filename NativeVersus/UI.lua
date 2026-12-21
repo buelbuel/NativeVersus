@@ -22,14 +22,16 @@ local function art(parent, layer, atlas)
     else t:SetColorTexture(1,1,1,1) end
     return t
 end
-local function bar(parent, atlas)
-    local b = CreateFrame("StatusBar", nil, parent)
-    b:SetStatusBarTexture(texture)
-    local fill = smooth(b:GetStatusBarTexture())
-    if hasAtlas(atlas) then fill:SetAtlas(atlas) end
+local function styleBar(status,atlas,modern)
+    status:SetStatusBarTexture(modern and "Interface\\Buttons\\WHITE8X8" or texture)
+    local fill=smooth(status:GetStatusBarTexture())
+    if not modern and hasAtlas(atlas) then fill:SetAtlas(atlas) end
     fill:SetDrawLayer("BORDER")
-    fill:SetHorizTile(true)
-    fill:SetVertTile(true)
+    fill:SetHorizTile(not modern)
+    fill:SetVertTile(not modern)
+end
+local function bar(parent)
+    local b = CreateFrame("StatusBar", nil, parent)
     b:SetMinMaxValues(0, 1)
     return b
 end
@@ -86,10 +88,10 @@ local function createRow(parent)
     row.bg = art(row,"BORDER","raidframe-hp-bg-white")
     row.bg:SetPoint("TOPLEFT",1,-1)
     row.bg:SetPoint("BOTTOMRIGHT",-1,1)
-    row.health = bar(row,"RaidFrame-Hp-Fill")
+    row.health = bar(row)
     row.health:SetPoint("TOPLEFT",1,-1)
     row.health:SetPoint("BOTTOMRIGHT",-1,1)
-    row.power = bar(row,"_RaidFrame-Resource-Fill")
+    row.power = bar(row)
     row.power:SetPoint("BOTTOMLEFT",1,1)
     row.power:SetPoint("BOTTOMRIGHT",-1,1)
     row.power:SetHeight(5)
@@ -159,7 +161,7 @@ local function createRow(parent)
         if V.db.range then
             if d.range == true then GameTooltip:AddLine("Reference spell in range",.45,1,.6)
             elseif d.range == false then GameTooltip:AddLine("Reference spell out of range",1,.75,.35)
-            elseif V.db.spell == 0 and not V.preview then GameTooltip:AddLine("Set a reference spell: /nv set spell <ID>",.7,.7,.7)
+            elseif V.db.spell == 0 and not V.preview then GameTooltip:AddLine("Choose a reference spell in /nv options",.7,.7,.7)
             else GameTooltip:AddLine("Spell range unknown",.7,.7,.7) end
         end
         if d.targets then GameTooltip:AddLine("Observed friendly targets: "..d.targets) end
@@ -307,6 +309,24 @@ function U:create()
 end
 function U:layout()
     local f,d = self.frame,V.db
+    local modern=d.appearance=="modern"
+    if self.modern~=modern then
+        self.modern=modern
+        local panel=self.headerPanel
+        if modern then
+            panel:SetBackdropColor(.035,.07,.10,.98)
+            panel:SetBackdropBorderColor(.28,.64,.78,1)
+        else
+            panel:SetBackdropColor(.045,.045,.045,.96)
+            panel:SetBackdropBorderColor(.65,.60,.50,1)
+        end
+        for _,row in ipairs(self.rows) do
+            styleBar(row.health,"RaidFrame-Hp-Fill",modern)
+            styleBar(row.power,"_RaidFrame-Resource-Fill",modern)
+            if modern or not hasAtlas("raidframe-hp-bg-white") then row.bg:SetColorTexture(1,1,1,1)
+            else row.bg:SetAtlas("raidframe-hp-bg-white") end
+        end
+    end
     f:SetScale(d.scale)
     -- Grid dimensions are calculated from the visible roster in render().
     f:ClearAllPoints()
@@ -443,10 +463,14 @@ function U:render()
     self.detected=detected
     self.map:SetText(V.preview and "Preview" or (V.read(GetRealZoneText,"string") or "Battleground"))
     self.title:SetText(("Enemies %d  ·  %d seen"):format(source.enemyCount,detected))
-    local top = d.composition and 62 or 30
+    local composition=d.composition and not d.compact
+    local frameWidth=d.compact and 104 or d.frameWidth
+    local frameHeight=d.compact and 32 or d.frameHeight
+    local rowGap=d.compact and 0 or d.rowGap
+    local top = composition and 62 or 30
     if not frozen then self.headerPanel:SetHeight(top-10) end
     for t,line in ipairs(self.comp) do
-        line:SetShown(d.composition)
+        line:SetShown(composition)
         line.prefix:SetText(t==1 and ("Ally "..source.friendCount) or ("Enemy "..source.enemyCount))
         local counts = t==1 and source.friendly or source.enemy
         for i,c in ipairs(line.cells) do
@@ -462,11 +486,11 @@ function U:render()
         local visible = math.max(1,math.min(40,#rows-self.offset))
         local columns = math.ceil(visible/d.rowsPerColumn)
         local lanes = math.min(visible,d.rowsPerColumn)
-        columnGap = math.max(10,d.rowGap+6)
-        gridWidth = columns*d.frameWidth+(columns-1)*columnGap
+        columnGap = self.modern and 4 or math.max(10,rowGap+6)
+        gridWidth = columns*frameWidth+(columns-1)*columnGap
         local width = math.max(310,gridWidth+16)
         gridLeft = math.floor((width-gridWidth)/2)
-        local height = top+lanes*d.frameHeight+(lanes-1)*d.rowGap+23
+        local height = top+lanes*frameHeight+(lanes-1)*rowGap+23
         if f:GetWidth()~=width then
             f:SetWidth(width)
             for _,line in ipairs(self.comp) do
@@ -483,15 +507,15 @@ function U:render()
             if not group then group=createColumn(f);self.columns[col]=group end
             local count=math.min(d.rowsPerColumn,#rows-self.offset-(col-1)*d.rowsPerColumn)
             if count>0 then
-                local x=gridLeft+(col-1)*(d.frameWidth+columnGap)
-                local h=count*d.frameHeight+(count-1)*d.rowGap
-                if group.x~=x or group.top~=top or group.w~=d.frameWidth or group.h~=h then
+                local x=gridLeft+(col-1)*(frameWidth+columnGap)
+                local h=count*frameHeight+(count-1)*rowGap
+                if group.x~=x or group.top~=top or group.w~=frameWidth or group.h~=h then
                     group:ClearAllPoints()
                     group:SetPoint("TOPLEFT",f,"TOPLEFT",x-3,-top+3)
-                    group:SetSize(d.frameWidth+6,h+6)
-                    group.x,group.top,group.w,group.h=x,top,d.frameWidth,h
+                    group:SetSize(frameWidth+6,h+6)
+                    group.x,group.top,group.w,group.h=x,top,frameWidth,h
                 end
-                group:Show()
+                group:SetShown(not self.modern)
             else group:Hide() end
         end
         for col=columns+1,#self.columns do self.columns[col]:Hide() end
@@ -509,13 +533,13 @@ function U:render()
         row.data=p
         if p then
             if not frozen then
-                local x = gridLeft+math.floor((i-1)/d.rowsPerColumn)*(d.frameWidth+columnGap)
-                local y = -top-((i-1)%d.rowsPerColumn)*(d.frameHeight+d.rowGap)
-                if row.layoutX~=x or row.layoutY~=y or row.layoutW~=d.frameWidth or row.layoutH~=d.frameHeight then
+                local x = gridLeft+math.floor((i-1)/d.rowsPerColumn)*(frameWidth+columnGap)
+                local y = -top-((i-1)%d.rowsPerColumn)*(frameHeight+rowGap)
+                if row.layoutX~=x or row.layoutY~=y or row.layoutW~=frameWidth or row.layoutH~=frameHeight then
                     row:ClearAllPoints()
                     row:SetPoint("TOPLEFT",f,"TOPLEFT",x,y)
-                    row:SetSize(d.frameWidth,d.frameHeight)
-                    row.layoutX,row.layoutY,row.layoutW,row.layoutH=x,y,d.frameWidth,d.frameHeight
+                    row:SetSize(frameWidth,frameHeight)
+                    row.layoutX,row.layoutY,row.layoutW,row.layoutH=x,y,frameWidth,frameHeight
                 end
             end
             self.visibleRows[p]=row

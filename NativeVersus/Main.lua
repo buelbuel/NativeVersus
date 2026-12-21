@@ -144,19 +144,22 @@ local function preview(n)
     V.previewData=data;V.preview=true;U.offset=0;U:render()
 end
 local function say(msg) print("|cffffd100NativeVersus:|r "..msg) end
-function V.setOption(key,value)
-    if InCombatLockdown() then say("Configuration unavailable during combat."); return end
-    if type(value)~=type(V.defaults[key]) then return end
-    if V.db[key]==value then return end
-    V.db[key]=value
+local function applyOptions()
     V.initDB()
     U:layout()
     if V.active then updateScore() end
     context()
 end
+function V.setOption(key,value)
+    if InCombatLockdown() then say("Configuration unavailable during combat."); return end
+    if type(value)~=type(V.defaults[key]) then return end
+    if V.db[key]==value then return end
+    V.db[key]=value
+    if not V.resetting then applyOptions() end
+end
 local function settings()
-    say("options, preview [10|15|40|off], enable, disable, lock, unlock, reset, diagnostics [on|off|show], set <key> <value>")
-    say("Settings: scale, frameWidth, frameHeight, rowsPerColumn (3-10), rowGap (0-8), inactiveOpacity (30-100), health, power, icons, composition, pressure, focusFire, roles, flags, range, spell (ID), sort (scoreboard/class/name)")
+    say("options, preview [10|15|40|off], enable, disable, lock, unlock, reset, defaults, diagnostics [on|off|show], set <key> <value>")
+    say("Settings: appearance (native/modern), compact, scale, frameWidth, frameHeight, rowsPerColumn (3-10), rowGap (0-8), inactiveOpacity (30-100), health, power, icons, composition, pressure, focusFire, roles, flags, range, spell (ID), sort (scoreboard/class/name)")
 end
 SLASH_NATIVEVERSUS1="/nv"
 SLASH_NATIVEVERSUS2="/nativeversus"
@@ -188,6 +191,11 @@ SlashCmdList.NATIVEVERSUS=function(msg)
         if not V.db.enabled then V.preview=false end
         context()
     elseif cmd=="lock" or cmd=="unlock" then V.db.locked=cmd=="lock";say(cmd)
+    elseif cmd=="defaults" then
+        V.resetting=true
+        for _,setting in pairs(V.Settings.controls) do setting:SetValueToDefault() end
+        V.resetting=nil
+        applyOptions()
     elseif cmd=="reset" then V.db.anchor=nil;U:layout();U:render()
     elseif cmd=="set" and V.defaults[arg]~=nil then
         local default=V.defaults[arg]
@@ -195,8 +203,9 @@ SlashCmdList.NATIVEVERSUS=function(msg)
         if type(default)=="boolean" then
             if rest=="on" then value=true elseif rest=="off" then value=false end
         elseif type(default)=="number" then value=tonumber(rest)
+        elseif arg=="appearance" and (rest=="native" or rest=="modern") then value=rest
         elseif arg=="sort" and (rest=="scoreboard" or rest=="class" or rest=="name") then value=rest end
         if value==nil then say("Invalid setting value.");return end
-        V.setOption(arg,value)
+        V.Settings.controls[arg]:SetValue(value)
     else settings() end
 end
