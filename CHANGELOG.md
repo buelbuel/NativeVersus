@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.1.0-alpha.10
+- Fix an invalid tooltip SetText argument when hovering battleground objectives. Use a standard title and wrapped objective line.
+
 ## 0.1.0-alpha.9
 - Add a native addon compartment launcher that opens NativeVersus settings.
 
