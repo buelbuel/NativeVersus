@@ -50,9 +50,9 @@ function P:scoreboard()
         V.note("scoreboard one team"); return false
     end
     local sort = InCombatLockdown() and "stable" or V.db.sort
-    R:replace(scores, team, sort)
+    local changed,header = R:replace(scores, team, sort)
     V.note("scoreboard readable")
-    return true
+    return true,changed,header
 end
 function P:seedPlates()
     local frames = C_NamePlate and V.plain(V.call(C_NamePlate.GetNamePlates), "table")
@@ -75,9 +75,13 @@ function P:matchUnit(unit)
     if guid == "" then guid = nil end
     return R:find(guid, V.unitName(unit))
 end
-function P:observe(unit, localSource, friendlyTarget)
-    local row = self:matchUnit(unit)
-    if not row then return end
+local priority={target=1,focus=2,mouseover=3}
+local function rank(unit)
+    return priority[unit] or (P.plates[unit] and 4 or 5)
+end
+local function observe(row,unit)
+    local localSource=priority[unit] or P.plates[unit]
+    local friendlyTarget=V.db.focusFire and (unit=="target" or not localSource)
     V.note("matched hostile unit")
     if localSource then row.localSeen = true else row.tracked = true end
     if unit:match("^nameplate%d+$") then row.plate = true end
@@ -98,29 +102,104 @@ function P:observe(unit, localSource, friendlyTarget)
         row.pressure = true
     end
 end
-function P:refreshUnits()
-    R:clearLive()
-    self:observe("target", true, V.db.focusFire)
-    self:observe("focus", true, false)
-    self:observe("mouseover", true, false)
-    for unit in pairs(self.plates) do
-        if V.read(UnitExists, "boolean", unit) == false then
-            self.plates[unit] = nil
-        else
-            self:observe(unit, true, false)
+
+-- A token can change owners, and several tokens can observe one enemy.
+-- Rebuild the union of the old and new owners once per event batch.
+local owners,dirty,changed,group={},{},{},{}
+local detected=0
+local retry={}
+function P:resetUnits()
+    wipe(owners);wipe(dirty);wipe(retry);wipe(changed);wipe(group)
+    detected=0
+end
+function P:mark(unit)
+    if priority[unit] or self.plates[unit] or group[unit] or owners[unit] then dirty[unit]=true end
+end
+function P:markGroup()
+    for unit in pairs(group) do dirty[unit]=true end
+    wipe(group)
+    local raid=IsInRaid()
+    local n=V.read(raid and GetNumGroupMembers or GetNumSubgroupMembers,"number") or 0
+    for i=1,math.min(n,raid and 40 or 4) do
+        local member=(raid and "raid" or "party")..i
+        if not raid or V.read(UnitIsUnit,"boolean",member,"player")==false then
+            local unit=member.."target"
+            group[unit],dirty[unit]=true,true
         end
     end
-    -- Group sources also support tracked presence when the count is hidden.
-    if IsInRaid() then
-        local n = V.read(GetNumGroupMembers, "number") or 0
-        for i = 1, math.min(n, 40) do
-            local u = "raid" .. i
-            if V.read(UnitIsUnit, "boolean", u, "player") == false then
-                self:observe(u .. "target", false, V.db.focusFire)
+end
+function P:markAll()
+    for unit in pairs(priority) do dirty[unit]=true end
+    for unit in pairs(self.plates) do
+        if V.read(UnitExists,"boolean",unit)==false then self.plates[unit]=nil end
+        dirty[unit]=true
+    end
+    self:markGroup()
+end
+local function before(a,b)
+    local x,y=rank(a),rank(b)
+    return x<y or x==y and a<b
+end
+function P:flush(full)
+    if not full and not next(dirty) then return end
+    for unit in pairs(dirty) do
+        local old=owners[unit]
+        local current
+        if priority[unit] or self.plates[unit] or group[unit] then current=self:matchUnit(unit) end
+        if old and old~=current then
+            changed[old]=true
+            for i,token in ipairs(old.tokens) do
+                if token==unit then table.remove(old.tokens,i);break end
             end
         end
-    else
-        local n = V.read(GetNumSubgroupMembers, "number") or 0
-        for i = 1, math.min(n, 4) do self:observe("party" .. i .. "target", false, V.db.focusFire) end
+        if current then
+            changed[current]=true
+            if old~=current then
+                local tokens=current.tokens or {}
+                current.tokens=tokens
+                tokens[#tokens+1]=unit
+                table.sort(tokens,before)
+            end
+        end
+        owners[unit]=current
     end
+    for row in pairs(changed) do
+        if row.localSeen then detected=detected-1 end
+        row.localSeen,row.tracked,row.unit,row.dead=nil,nil,nil,nil
+        row.range,row.target,row.focus,row.pressure,row.targets,row.plate=nil,nil,nil,nil,nil,nil
+        row.flag,row.observedHealer=nil,nil
+        for _,unit in ipairs(row.tokens) do
+            -- Tokens in this batch already passed the identity check above.
+            if dirty[unit] or self:matchUnit(unit)==row then
+                observe(row,unit)
+            else
+                retry[unit]=true
+            end
+        end
+        if row.localSeen then detected=detected+1 end
+    end
+    wipe(dirty)
+    dirty,retry=retry,dirty
+    if full then V.UI:render()
+    elseif next(changed) then V.UI:updateRows(changed,detected) end
+    wipe(changed)
+end
+
+-- Range can change with movement without a unit event. Poll only matched
+-- enemies and repaint only when the readable result changes.
+function P:pollRange()
+    if not V.db.range or V.db.spell<=0 or not C_Spell then return end
+    for unit,row in pairs(owners) do
+        if row.unit==unit and not row.dead then
+            local range
+            for _,token in ipairs(row.tokens) do
+                range=V.read(C_Spell.IsSpellInRange,"boolean",V.db.spell,token)
+                if range~=nil then break end
+            end
+            if range~=row.range then dirty[unit]=true end
+        end
+    end
+end
+function P:checkMouseover()
+    if owners.mouseover and V.read(UnitExists,"boolean","mouseover")~=true then dirty.mouseover=true end
 end

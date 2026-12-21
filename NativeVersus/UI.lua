@@ -315,6 +315,111 @@ function U:layout()
         f:SetPoint(a[1],UIParent,a[2],a[3],a[4])
     else f:SetPoint("CENTER",UIParent,"CENTER",310,0) end
 end
+local function paint(row,p,d,frozen)
+    local r,g,b=V.color(p.class)
+    local live=p.localSeen or p.tracked
+    local outOfRange=d.range and p.range==false and not p.dead
+    local inRange=d.range and p.range==true and not p.dead
+    row.name:SetText(p.name or "Unknown name")
+    if p.dead then row.name:SetTextColor(.65,.65,.65)
+    elseif outOfRange then row.name:SetTextColor(.77,.77,.77)
+    elseif live or inRange then row.name:SetTextColor(1,1,1)
+    else row.name:SetTextColor(.65,.65,.65) end
+    row.icon:SetShown(d.icons)
+    if CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[p.class or ""] then
+        row.icon:SetTexCoord(unpack(CLASS_ICON_TCOORDS[p.class]))
+    else row.icon:Hide() end
+    local healer = d.roles and (p.healer or p.observedHealer)
+    local roleAtlas = healer and GetMicroIconForRole and GetMicroIconForRole("HEALER")
+    local showRole = roleAtlas and hasAtlas(roleAtlas)
+    row.role:SetShown(not not showRole)
+    if showRole then
+        row.role:SetAtlas(roleAtlas)
+        row.icon:Hide()
+    end
+    local hasIcon = d.icons or showRole
+    if row.layoutIcons~=hasIcon then
+        row.name:ClearAllPoints()
+        row.name:SetPoint("TOPLEFT",row.overlay,"TOPLEFT",hasIcon and 19 or 4,-4)
+        row.name:SetPoint("TOPRIGHT",row.overlay,"TOPRIGHT",-4,-4)
+        row.layoutIcons=hasIcon
+    end
+    local markers = healer and not showRole and "|cff62dc86+|r" or ""
+    if d.flags and p.flag then markers = markers .. "|TInterface\\Icons\\INV_BannerPVP_01:11:11|t" end
+    row.marker:SetText(markers)
+    local count = d.focusFire and not p.dead and p.targets or nil
+    row.count:SetText(count and tostring(count) or "")
+    if count and count >= 3 then row.count:SetTextColor(1,.48,.25) else row.count:SetTextColor(.95,.95,.95) end
+    -- A token may have been reassigned since the last roster refresh.
+    -- Recheck its readable identity before handing values to the widgets.
+    local unit = p.unit
+    if unit and V.Providers:matchUnit(unit) ~= p then unit = nil end
+    local healthShown = updateBar(row.health, d.health and not p.dead, unit, p.hp, UnitHealth, UnitHealthMax)
+    row.healthAvailable = healthShown
+    if healthShown then
+        row.health:SetStatusBarColor(r,g,b,1)
+        row.bg:SetVertexColor(.13,.13,.13,1)
+    elseif p.dead then
+        row.bg:SetVertexColor(.10,.10,.10,1)
+    else
+        row.bg:SetVertexColor(.055+r*.055,.055+g*.055,.055+b*.055,1)
+    end
+    if unit and d.health then V.note(healthShown and "health displayed" or "health unavailable") end
+    local powerShown = updateBar(row.power, d.power and not p.dead, unit, p.power, UnitPower, UnitPowerMax)
+    if powerShown then
+        local powerToken
+        if unit then local _, token = V.call(UnitPowerType, unit); powerToken = V.plain(token,"string") end
+        local color = PowerBarColor and PowerBarColor[powerToken or "MANA"]
+        if color then row.power:SetStatusBarColor(color.r,color.g,color.b) end
+    end
+    if row.powerLayout~=d.power and not frozen then
+        row.health:SetPoint("BOTTOMRIGHT",-1,d.power and 7 or 1)
+        row.powerLayout=d.power
+    end
+    -- Use a readable status label instead of relying on opacity alone.
+    if p.dead then
+        row.info:SetText("Dead")
+        row.info:SetTextColor(.75,.75,.75)
+    elseif outOfRange then
+        row.info:SetText("Out of range")
+        row.info:SetTextColor(1,.75,.35)
+    elseif not live and not inRange then
+        row.info:SetText("Not seen")
+        row.info:SetTextColor(.68,.68,.68)
+    elseif d.health and healthShown then
+        showHealthText(row.info, unit, p.hp)
+        row.info:SetTextColor(1,1,1)
+    else
+        row.info:SetText("")
+    end
+    row.target:SetShown(p.target==true)
+    row.focus:SetShown(p.focus==true)
+    row.pressure:SetShown(d.pressure and p.pressure==true)
+    -- Fade bars independently, keeping labels and targeting indicators legible.
+    local opacity=outOfRange and .32 or (live or inRange) and 1 or d.inactiveOpacity/100
+    row.bg:SetAlpha(opacity)
+    row.health:SetAlpha(opacity)
+    row.power:SetAlpha(opacity)
+    row.overlay:SetAlpha(1)
+    row.icon:SetDesaturated(outOfRange or (not live and not inRange) or p.dead==true)
+    row.role:SetDesaturated(outOfRange or (not live and not inRange) or p.dead==true)
+    row.icon:SetAlpha(outOfRange and .65 or (live or inRange) and 1 or d.inactiveOpacity/100)
+    row.role:SetAlpha(outOfRange and .65 or (live or inRange) and 1 or d.inactiveOpacity/100)
+end
+
+-- Live observations never move frames or change secure bindings.
+function U:updateRows(changed,detected)
+    if not self.frame:IsShown() or not self.visibleRows or V.preview then return end
+    if self.detected~=detected then
+        self.detected=detected
+        self.title:SetText(("Enemies %d  ·  %d seen"):format(R.enemyCount,detected))
+    end
+    for p in pairs(changed) do
+        local row=self.visibleRows[p]
+        if row then paint(row,p,V.db,true) end
+    end
+end
+
 function U:render()
     local d,f = V.db,self.frame
     local frozen = self.secureRows and InCombatLockdown()
@@ -334,6 +439,8 @@ function U:render()
     for _,p in ipairs(rows) do
         if p.localSeen then detected=detected+1 end
     end
+    self.visibleRows={}
+    self.detected=detected
     self.map:SetText(V.preview and "Preview" or (V.read(GetRealZoneText,"string") or "Battleground"))
     self.title:SetText(("Enemies %d  ·  %d seen"):format(source.enemyCount,detected))
     local top = d.composition and 62 or 30
@@ -411,95 +518,8 @@ function U:render()
                     row.layoutX,row.layoutY,row.layoutW,row.layoutH=x,y,d.frameWidth,d.frameHeight
                 end
             end
-            local r,g,b=V.color(p.class)
-            local live=p.localSeen or p.tracked
-            local outOfRange=d.range and p.range==false and not p.dead
-            local inRange=d.range and p.range==true and not p.dead
-            row.name:SetText(p.name or "Unknown name")
-            if p.dead then row.name:SetTextColor(.65,.65,.65)
-            elseif outOfRange then row.name:SetTextColor(.77,.77,.77)
-            elseif live or inRange then row.name:SetTextColor(1,1,1)
-            else row.name:SetTextColor(.65,.65,.65) end
-            row.icon:SetShown(d.icons)
-            if CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[p.class or ""] then
-                row.icon:SetTexCoord(unpack(CLASS_ICON_TCOORDS[p.class]))
-            else row.icon:Hide() end
-            local healer = d.roles and (p.healer or p.observedHealer)
-            local roleAtlas = healer and GetMicroIconForRole and GetMicroIconForRole("HEALER")
-            local showRole = roleAtlas and hasAtlas(roleAtlas)
-            row.role:SetShown(not not showRole)
-            if showRole then
-                row.role:SetAtlas(roleAtlas)
-                row.icon:Hide()
-            end
-            local hasIcon = d.icons or showRole
-            if row.layoutIcons~=hasIcon then
-                row.name:ClearAllPoints()
-                row.name:SetPoint("TOPLEFT",row.overlay,"TOPLEFT",hasIcon and 19 or 4,-4)
-                row.name:SetPoint("TOPRIGHT",row.overlay,"TOPRIGHT",-4,-4)
-                row.layoutIcons=hasIcon
-            end
-            local markers = healer and not showRole and "|cff62dc86+|r" or ""
-            if d.flags and p.flag then markers = markers .. "|TInterface\\Icons\\INV_BannerPVP_01:11:11|t" end
-            row.marker:SetText(markers)
-            local count = d.focusFire and not p.dead and p.targets or nil
-            row.count:SetText(count and tostring(count) or "")
-            if count and count >= 3 then row.count:SetTextColor(1,.48,.25) else row.count:SetTextColor(.95,.95,.95) end
-            -- A token may have been reassigned since the last roster refresh.
-            -- Recheck its readable identity before handing values to the widgets.
-            local unit = p.unit
-            if unit and V.Providers:matchUnit(unit) ~= p then unit = nil end
-            local healthShown = updateBar(row.health, d.health and not p.dead, unit, p.hp, UnitHealth, UnitHealthMax)
-            row.healthAvailable = healthShown
-            if healthShown then
-                row.health:SetStatusBarColor(r,g,b,1)
-                row.bg:SetVertexColor(.13,.13,.13,1)
-            elseif p.dead then
-                row.bg:SetVertexColor(.10,.10,.10,1)
-            else
-                row.bg:SetVertexColor(.055+r*.055,.055+g*.055,.055+b*.055,1)
-            end
-            if unit and d.health then V.note(healthShown and "health displayed" or "health unavailable") end
-            local powerShown = updateBar(row.power, d.power and not p.dead, unit, p.power, UnitPower, UnitPowerMax)
-            if powerShown then
-                local powerToken
-                if unit then local _, token = V.call(UnitPowerType, unit); powerToken = V.plain(token,"string") end
-                local color = PowerBarColor and PowerBarColor[powerToken or "MANA"]
-                if color then row.power:SetStatusBarColor(color.r,color.g,color.b) end
-            end
-            if row.powerLayout~=d.power and not frozen then
-                row.health:SetPoint("BOTTOMRIGHT",-1,d.power and 7 or 1)
-                row.powerLayout=d.power
-            end
-            -- Use a readable status label instead of relying on opacity alone.
-            if p.dead then
-                row.info:SetText("Dead")
-                row.info:SetTextColor(.75,.75,.75)
-            elseif outOfRange then
-                row.info:SetText("Out of range")
-                row.info:SetTextColor(1,.75,.35)
-            elseif not live and not inRange then
-                row.info:SetText("Not seen")
-                row.info:SetTextColor(.68,.68,.68)
-            elseif d.health and healthShown then
-                showHealthText(row.info, unit, p.hp)
-                row.info:SetTextColor(1,1,1)
-            else
-                row.info:SetText("")
-            end
-            row.target:SetShown(p.target==true)
-            row.focus:SetShown(p.focus==true)
-            row.pressure:SetShown(d.pressure and p.pressure==true)
-            -- Fade bars independently, keeping labels and targeting indicators legible.
-            local opacity=outOfRange and .32 or (live or inRange) and 1 or d.inactiveOpacity/100
-            row.bg:SetAlpha(opacity)
-            row.health:SetAlpha(opacity)
-            row.power:SetAlpha(opacity)
-            row.overlay:SetAlpha(1)
-            row.icon:SetDesaturated(outOfRange or (not live and not inRange) or p.dead==true)
-            row.role:SetDesaturated(outOfRange or (not live and not inRange) or p.dead==true)
-            row.icon:SetAlpha(outOfRange and .65 or (live or inRange) and 1 or d.inactiveOpacity/100)
-            row.role:SetAlpha(outOfRange and .65 or (live or inRange) and 1 or d.inactiveOpacity/100)
+            self.visibleRows[p]=row
+            paint(row,p,d,frozen)
             if not frozen then row:Show() end
         elseif not frozen then row:Hide() end
     end

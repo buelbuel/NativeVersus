@@ -2,15 +2,25 @@ local name,V = ...
 local R,P,U = V.Registry,V.Providers,V.UI
 local frame = CreateFrame("Frame")
 local activeEvents = {"UPDATE_BATTLEFIELD_SCORE","PLAYER_JOINED_PVP_MATCH","PVP_MATCH_ACTIVE","PVP_MATCH_COMPLETE",
-    "NAME_PLATE_UNIT_ADDED","NAME_PLATE_UNIT_REMOVED"}
-local tick
-local elapsed,scoreElapsed=0,0
+    "NAME_PLATE_UNIT_ADDED","NAME_PLATE_UNIT_REMOVED","PLAYER_TARGET_CHANGED","PLAYER_FOCUS_CHANGED",
+    "UPDATE_MOUSEOVER_UNIT","UNIT_TARGET","GROUP_ROSTER_UPDATE","UNIT_HEALTH","UNIT_MAXHEALTH",
+    "UNIT_POWER_UPDATE","UNIT_MAXPOWER","UNIT_DISPLAYPOWER","UNIT_AURA","UNIT_FLAGS","UNIT_NAME_UPDATE",
+    "PLAYER_REGEN_DISABLED"}
+local tick,ticker,scorePending,layoutPending
+local nextScore,nextPoll
 local function register(event)
     local ok = pcall(frame.RegisterEvent,frame,event)
     if not ok then V.note("event unavailable: "..event) end
 end
 local function updateScore()
-    V.scoreFresh = P:scoreboard()
+    scorePending=false
+    local fresh,changed,header=P:scoreboard()
+    if changed then
+        P:resetUnits()
+        P:markAll()
+    end
+    layoutPending=layoutPending or changed or header or fresh~=V.scoreFresh
+    V.scoreFresh=fresh
 end
 local function request()
     if type(RequestBattlefieldScoreData)=="function" then V.call(RequestBattlefieldScoreData) end
@@ -25,16 +35,19 @@ local function enter()
     P:seedPlates()
     updateScore()
     request()
-    elapsed,scoreElapsed=0,0
-    frame:SetScript("OnUpdate",tick)
+    nextScore,nextPoll=GetTime()+5,GetTime()+.25
+    ticker=C_Timer.NewTicker(.1,tick)
 end
 local function leave()
     if not V.active then return end
     V.active=false
-    frame:SetScript("OnUpdate",nil)
+    ticker:Cancel()
+    ticker=nil
     V.scoreFresh=false
     for _,e in ipairs(activeEvents) do frame:UnregisterEvent(e) end
     P.plates={}
+    P:resetUnits()
+    scorePending,layoutPending=false,false
     R:reset()
     U.offset=0
     U:render()
@@ -42,22 +55,30 @@ end
 local function context()
     local _,kind=IsInInstance()
     if V.db.enabled and V.plain(kind,"string")=="pvp" then enter() else leave() end
-    U:render()
+    if V.active then
+        P:markAll()
+        P:flush(true)
+        layoutPending=false
+    else U:render() end
 end
-tick=function(_,dt)
+tick=function()
     if not V.active then return end
-    elapsed=elapsed+dt;scoreElapsed=scoreElapsed+dt
-    if scoreElapsed>=5 then
-        scoreElapsed=0
-        updateScore()
+    local now=GetTime()
+    if now>=nextScore then
+        nextScore=now+5
         request()
         P:seedPlates()
+        P:markAll()
+        scorePending=true
     end
-    if elapsed>=.25 then
-        elapsed=0
-        P:refreshUnits()
-        U:render()
+    if scorePending then updateScore() end
+    if now>=nextPoll then
+        nextPoll=now+.25
+        P:checkMouseover()
+        P:pollRange()
     end
+    P:flush(layoutPending)
+    layoutPending=false
 end
 frame:SetScript("OnEvent",function(_,event,arg)
     if event=="ADDON_LOADED" then
@@ -72,19 +93,34 @@ frame:SetScript("OnEvent",function(_,event,arg)
         context()
         return
     end
-    V.note("event: "..event)
+    if V.db and V.db.diagnostics then V.note("event: "..event) end
     if event=="PLAYER_ENTERING_WORLD" then leave();context()
     elseif event=="PLAYER_LEAVING_WORLD" then leave()
     elseif event=="NAME_PLATE_UNIT_ADDED" or event=="NAME_PLATE_UNIT_REMOVED" then
         local token=V.plain(arg,"string")
         if token and token:match("^nameplate%d+$") then
             P.plates[token]=event=="NAME_PLATE_UNIT_ADDED" and true or nil
+            P:mark(token)
         end
     elseif event=="PLAYER_REGEN_ENABLED" then
-        if V.active then updateScore(); P:refreshUnits() end
-        U:render()
+        if V.active then scorePending,layoutPending=true,true else U:render() end
+    elseif event=="PLAYER_REGEN_DISABLED" then layoutPending=true
+    elseif event=="GROUP_ROSTER_UPDATE" then P:markGroup()
+    elseif event=="PLAYER_TARGET_CHANGED" then P:mark("target")
+    elseif event=="PLAYER_FOCUS_CHANGED" then P:mark("focus")
+    elseif event=="UPDATE_MOUSEOVER_UNIT" then P:mark("mouseover")
     elseif event=="UPDATE_BATTLEFIELD_SCORE" or event=="PLAYER_JOINED_PVP_MATCH" or event=="PVP_MATCH_ACTIVE" or event=="PVP_MATCH_COMPLETE" then
-        updateScore()
+        scorePending=true
+    else
+        local unit=V.plain(arg,"string")
+        if not unit then return end
+        if event=="UNIT_TARGET" then
+            P:mark(unit.."target")
+            if not V.db.pressure then return end
+        end
+        if event=="UNIT_AURA" and not V.db.flags then return end
+        if (event=="UNIT_POWER_UPDATE" or event=="UNIT_MAXPOWER" or event=="UNIT_DISPLAYPOWER") and not V.db.power then return end
+        P:mark(unit)
     end
 end)
 register("ADDON_LOADED")
@@ -115,9 +151,8 @@ function V.setOption(key,value)
     V.db[key]=value
     V.initDB()
     U:layout()
-    context()
     if V.active then updateScore() end
-    U:render()
+    context()
 end
 local function settings()
     say("options, preview [10|15|40|off], enable, disable, lock, unlock, reset, diagnostics [on|off|show], set <key> <value>")

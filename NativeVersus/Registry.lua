@@ -11,7 +11,13 @@ local function addCount(counts, class)
     class = class or "UNKNOWN"
     counts[class] = (counts[class] or 0) + 1
 end
+local function countsChanged(a,b)
+    for class,n in pairs(a) do if b[class]~=n then return true end end
+    for class,n in pairs(b) do if a[class]~=n then return true end end
+    return false
+end
 function R:replace(scores, team, sort)
+    local friendly,enemy,unknown=self.friendly,self.enemy,self.unknown
     local old, rows, names, guids = {}, {}, {}, {}
     self.friendly, self.enemy, self.unknown = {}, {}, 0
     self.friendCount, self.enemyCount = 0, 0
@@ -64,7 +70,20 @@ function R:replace(scores, team, sort)
         end
         return a.index < b.index
     end)
-    self.rows, self.byName, self.byGUID = rows, names, guids
+    -- A score notification often only changes kills or honor. Keep the
+    -- live token index and secure bindings for an identical roster.
+    local same = #rows == #self.rows
+    for i, row in ipairs(rows) do
+        local prior = self.rows[i]
+        if not prior or prior.key ~= row.key or prior.guid ~= row.guid or prior.name ~= row.name
+            or prior.class ~= row.class or prior.healer ~= row.healer then
+            same = false
+            break
+        end
+    end
+    if not same then self.rows, self.byName, self.byGUID = rows, names, guids end
+    local header=unknown~=self.unknown or countsChanged(friendly,self.friendly) or countsChanged(enemy,self.enemy)
+    return not same,header
 end
 function R:find(guid, name)
     local byGUID = guid and self.byGUID[guid]
@@ -75,11 +94,4 @@ function R:find(guid, name)
     end
     if byName and guid and byName.guid and guid ~= byName.guid then return nil end
     return byName
-end
-function R:clearLive()
-    for _, row in ipairs(self.rows) do
-        row.localSeen, row.tracked, row.unit, row.dead = nil, nil, nil, nil
-        row.range, row.target, row.focus, row.pressure, row.targets, row.plate = nil, nil, nil, nil, nil, nil
-        row.flag, row.observedHealer = nil, nil
-    end
 end
