@@ -300,6 +300,21 @@ function U:create()
         end
         self.comp[t] = line
     end
+    local line=CreateFrame("Frame",nil,f)
+    line:SetPoint("BOTTOMLEFT",9,23)
+    line:SetPoint("BOTTOMRIGHT",-9,23)
+    line:SetHeight(16)
+    line:EnableMouse(true)
+    line:SetScript("OnEnter",function(owner)
+        GameTooltip:SetOwner(owner,"ANCHOR_RIGHT")
+        GameTooltip:SetText(V.Match:label(),1,1,1,true)
+        GameTooltip:Show()
+    end)
+    line:SetScript("OnLeave",function() GameTooltip:Hide() end)
+    self.objectiveLine=line
+    self.objectiveText=label(line,"GameFontNormalSmall")
+    self.objectiveText:SetAllPoints()
+    self.objectiveText:SetWordWrap(false)
     self.footer = label(f,"GameFontDisableSmall")
     self.footer:SetPoint("BOTTOMLEFT",9,7)
     self.columns={}
@@ -490,7 +505,9 @@ function U:render()
         gridWidth = columns*frameWidth+(columns-1)*columnGap
         local width = math.max(310,gridWidth+16)
         gridLeft = math.floor((width-gridWidth)/2)
-        local height = top+lanes*frameHeight+(lanes-1)*rowGap+23
+        local height = top+lanes*frameHeight+(lanes-1)*rowGap+23+(d.objectives and 18 or 0)
+        self.objectiveLine:SetShown(d.objectives)
+        if d.objectives then self.objectiveText:SetText(V.Match:label()) end
         if f:GetWidth()~=width then
             f:SetWidth(width)
             for _,line in ipairs(self.comp) do

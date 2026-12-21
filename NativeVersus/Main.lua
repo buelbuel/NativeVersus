@@ -5,15 +5,17 @@ local activeEvents = {"UPDATE_BATTLEFIELD_SCORE","PLAYER_JOINED_PVP_MATCH","PVP_
     "NAME_PLATE_UNIT_ADDED","NAME_PLATE_UNIT_REMOVED","PLAYER_TARGET_CHANGED","PLAYER_FOCUS_CHANGED",
     "UPDATE_MOUSEOVER_UNIT","UNIT_TARGET","GROUP_ROSTER_UPDATE","UNIT_HEALTH","UNIT_MAXHEALTH",
     "UNIT_POWER_UPDATE","UNIT_MAXPOWER","UNIT_DISPLAYPOWER","UNIT_AURA","UNIT_FLAGS","UNIT_NAME_UPDATE",
-    "PLAYER_REGEN_DISABLED"}
+    "PLAYER_REGEN_DISABLED","BATTLEGROUND_OBJECTIVES_UPDATE","BATTLEGROUND_POINTS_UPDATE",
+    "UPDATE_UI_WIDGET","UPDATE_ALL_UI_WIDGETS"}
 local tick,ticker,scorePending,layoutPending
-local nextScore,nextPoll
+local nextScore,nextPoll,objectivePending
 local function register(event)
     local ok = pcall(frame.RegisterEvent,frame,event)
     if not ok then V.note("event unavailable: "..event) end
 end
 local function updateScore()
-    scorePending=false
+    scorePending,objectivePending=false,false
+    V.Match:update(true)
     local fresh,changed,header=P:scoreboard()
     if changed then
         P:resetUnits()
@@ -32,6 +34,7 @@ local function enter()
     R:reset()
     U.offset=0
     for _,e in ipairs(activeEvents) do register(e) end
+    V.Match:begin()
     P:seedPlates()
     updateScore()
     request()
@@ -41,6 +44,8 @@ end
 local function leave()
     if not V.active then return end
     V.active=false
+    V.Match:leave()
+    objectivePending=false
     ticker:Cancel()
     ticker=nil
     V.scoreFresh=false
@@ -71,7 +76,11 @@ tick=function()
         P:markAll()
         scorePending=true
     end
-    if scorePending then updateScore() end
+    if scorePending then updateScore()
+    elseif objectivePending then
+        objectivePending=false
+        V.Match:update(false)
+    end
     if now>=nextPoll then
         nextPoll=now+.25
         P:checkMouseover()
@@ -80,11 +89,12 @@ tick=function()
     P:flush(layoutPending)
     layoutPending=false
 end
-frame:SetScript("OnEvent",function(_,event,arg)
+frame:SetScript("OnEvent",function(_,event,arg,second)
     if event=="ADDON_LOADED" then
         if arg~=name then return end
         frame:UnregisterEvent(event)
         V.initDB()
+        V.Match:init()
         U:create()
         V.Settings:create()
         register("PLAYER_ENTERING_WORLD")
@@ -109,7 +119,13 @@ frame:SetScript("OnEvent",function(_,event,arg)
     elseif event=="PLAYER_TARGET_CHANGED" then P:mark("target")
     elseif event=="PLAYER_FOCUS_CHANGED" then P:mark("focus")
     elseif event=="UPDATE_MOUSEOVER_UNIT" then P:mark("mouseover")
-    elseif event=="UPDATE_BATTLEFIELD_SCORE" or event=="PLAYER_JOINED_PVP_MATCH" or event=="PVP_MATCH_ACTIVE" or event=="PVP_MATCH_COMPLETE" then
+    elseif event=="BATTLEGROUND_OBJECTIVES_UPDATE" or event=="BATTLEGROUND_POINTS_UPDATE"
+        or event=="UPDATE_UI_WIDGET" or event=="UPDATE_ALL_UI_WIDGETS" then
+        if V.db.objectives then objectivePending=true end
+    elseif event=="PVP_MATCH_COMPLETE" then
+        V.Match:complete(arg,second)
+        scorePending=true
+    elseif event=="UPDATE_BATTLEFIELD_SCORE" or event=="PLAYER_JOINED_PVP_MATCH" or event=="PVP_MATCH_ACTIVE" then
         scorePending=true
     else
         local unit=V.plain(arg,"string")
@@ -158,8 +174,8 @@ function V.setOption(key,value)
     if not V.resetting then applyOptions() end
 end
 local function settings()
-    say("options, preview [10|15|40|off], enable, disable, lock, unlock, reset, defaults, diagnostics [on|off|show], set <key> <value>")
-    say("Settings: appearance (native/modern), compact, scale, frameWidth, frameHeight, rowsPerColumn (3-10), rowGap (0-8), inactiveOpacity (30-100), health, power, icons, composition, pressure, focusFire, roles, flags, range, spell (ID), sort (scoreboard/class/name)")
+    say("options, history, session, preview [10|15|40|off], enable, disable, lock, unlock, reset, defaults, diagnostics [on|off|show], set <key> <value>")
+    say("Settings: appearance (native/modern), compact, objectives, recordMatches, scale, frameWidth, frameHeight, rowsPerColumn (3-10), rowGap (0-8), inactiveOpacity (30-100), health, power, icons, composition, pressure, focusFire, roles, flags, range, spell (ID), sort (scoreboard/class/name)")
 end
 SLASH_NATIVEVERSUS1="/nv"
 SLASH_NATIVEVERSUS2="/nativeversus"
@@ -182,6 +198,7 @@ SlashCmdList.NATIVEVERSUS=function(msg)
     if InCombatLockdown() then say("Configuration unavailable during combat.");return end
     if cmd=="options" then
         V.Settings:open()
+    elseif cmd=="history" or cmd=="session" then V.Match:open(cmd=="session")
     elseif cmd=="preview" then
         if V.active then say("Preview is unavailable in a battleground.");return end
         if arg=="off" or (arg=="" and V.preview) then V.preview=false;U:render()

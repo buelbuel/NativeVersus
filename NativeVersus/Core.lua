@@ -1,7 +1,7 @@
 local _, V = ...
 V.defaults = { appearance = "native", compact = false, enabled = true, locked = false, scale = 1, frameWidth = 112,
     frameHeight = 42, rowsPerColumn = 5, health = true, power = false, icons = true,
-    composition = true, pressure = true, focusFire = true, range = true, spell = 0,
+    objectives = true, recordMatches = true, composition = true, pressure = true, focusFire = true, range = true, spell = 0,
     sort = "scoreboard", diagnostics = false, roles = true, flags = true,
     rowGap = 1, inactiveOpacity = 85 }
 V.stats = {}

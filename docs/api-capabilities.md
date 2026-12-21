@@ -19,7 +19,11 @@ Target: 1.60.1, interface 16001. Source examined on 2026-12-19; no installed cli
 - The reference spell selector reads [player spellbook skill lines](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/SpellBookDocumentation.lua), filters known active offensive spells with range checks and preserves a saved ID when the spellbook is unavailable. Manual selection uses `/nv set spell <ID>`. Local units and observed teammate targets can supply a readable range result. Only an explicit false result fades the bars and marks a living enemy out of range. Unknown range and undetected enemies remain distinct.
 - Readable role data can identify healers. The flag indicator checks observed Warsong Gulch auras 23333 and 23335.
 
+- The [widget manager](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/UIWidgetManagerDocumentation.lua) supplies visible top-center DoubleStatusBar and DoubleIconAndText values. The roster preserves left/right order. Widget events refresh the objective line independently of roster layout.
+- `C_PvP.GetScoreInfoByPlayerGuid` supplies personal stats when readable. `PVP_MATCH_COMPLETE` supplies winner and duration. The outcome compares the winner to `GetBattlefieldArenaFaction()` as in Blizzard’s results UI. Later scoreboard updates can fill missing personal stats. Restricted fields stay unknown.
+
 ## Runtime validation required
+- Check objective widget coverage on each map, team orientation, match completion timing, late personal stats, and per-character history after reload.
 - Scoreboard visibility during preparation/combat and after reload; filtering, update timing, name separator and team assignment.
 - Nameplate lifecycle events and frame token property during reload; target/focus/mouseover and group target tokens.
 - Readability of identity, health, power, range, death and target relationships per unit source. Check native rendering with restricted values and the fallback when the client refuses a call.

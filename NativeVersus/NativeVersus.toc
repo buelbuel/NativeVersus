@@ -5,9 +5,11 @@
 ## Version: 0.1.0-alpha.8
 ## IconTexture: Interface\Icons\Ability_DualWield
 ## SavedVariables: NativeVersusDB
+## SavedVariablesPerCharacter: NativeVersusHistory
 Core.lua
 Registry.lua
 Providers.lua
+Battleground.lua
 UI.lua
 Settings.lua
 Main.lua
