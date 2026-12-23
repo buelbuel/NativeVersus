@@ -1,1 +1,1 @@
-Battleground rosters, team composition and observed enemy awareness for WoW Forever.
+View a compact enemy raid grid, team composition, objectives and match history in WoW Forever battlegrounds.

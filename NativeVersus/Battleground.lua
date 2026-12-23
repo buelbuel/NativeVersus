@@ -172,6 +172,13 @@ end
 local columns={{"Ended",20,94},{"Battleground",118,183},{"Result",305,66},{"Time",375,58},{"KB / D",438,66},{"HK",510,52},{"Honor",568,80}}
 local function createPanel()
     local f=CreateFrame("Frame","NativeVersusHistoryFrame",UIParent,"PortraitFrameFlatTemplate")
+    f:SetBackgroundColor(PANEL_BACKGROUND_COLOR)
+    f.flat=CreateFrame("Frame",nil,f,"BackdropTemplate")
+    f.flat:SetFrameLevel(f:GetFrameLevel())
+    f.flat:SetAllPoints()
+    f.flat:SetBackdrop(V.flat)
+    f.flat:SetBackdropColor(.085,.089,.097)
+    f.flat:SetBackdropBorderColor(.26,.27,.29)
     f:SetSize(672,410)
     f:SetPoint("CENTER")
     f:SetClampedToScreen(true)
@@ -196,7 +203,7 @@ local function createPanel()
             local stripe=row:CreateTexture(nil,"BACKGROUND")
             stripe:SetPoint("TOPLEFT",16,0)
             stripe:SetPoint("BOTTOMRIGHT")
-            stripe:SetColorTexture(.3,.55,.72,.12)
+            stripe:SetColorTexture(1,1,1,.04)
         end
         row.cells={}
         for j,c in ipairs(columns) do row.cells[j]=label(row,c[2],-9,c[3]) end
@@ -219,9 +226,53 @@ local function createPanel()
     f.prev=button(f,"Previous",388,90,function() page=page-1;M:display() end)
     f.next=button(f,"Next",562,90,function() page=page+1;M:display() end)
     f.page=label(f,495,-376,65)
+    local close=f.CloseButton
+    f.closePoint={close:GetPoint()}
+    f.closeW,f.closeH=close:GetSize()
+    f.art={}
+    f.fills={}
+    for _,b in ipairs({f.switch,f.prev,f.next,close}) do
+        for _,region in ipairs({b:GetRegions()}) do
+            if region:IsObjectType("Texture") then f.art[region]=region:GetAlpha() end
+        end
+        local fill=b:CreateTexture(nil,"BACKGROUND")
+        fill:SetAllPoints()
+        fill:SetColorTexture(.15,.16,.175)
+        b:HookScript("OnEnter",function() fill:SetColorTexture(.23,.24,.25) end)
+        b:HookScript("OnMouseDown",function() fill:SetColorTexture(.07,.08,.09) end)
+        b:HookScript("OnMouseUp",function() fill:SetColorTexture(.23,.24,.25) end)
+        b:HookScript("OnLeave",function() fill:SetColorTexture(.15,.16,.175) end)
+        f.fills[b]=fill
+    end
+    f.mark=close:CreateFontString(nil,"OVERLAY","GameFontHighlight")
+    f.mark:SetPoint("CENTER")
+    f.mark:SetText("×")
     return f
 end
+function M:style()
+    local modern=V.db.appearance=="modern"
+    if not panel or panel.modern==modern then return end
+    panel.modern=modern
+    panel.flat:SetShown(modern)
+    panel.Bg:SetShown(not modern)
+    panel.NineSlice:SetShown(not modern)
+    panel.PortraitContainer:SetShown(not modern)
+    panel:SetTitleOffsets(modern and 16 or 35,-35)
+    for texture,alpha in pairs(panel.art) do texture:SetAlpha(modern and 0 or alpha) end
+    for _,fill in pairs(panel.fills) do fill:SetShown(modern) end
+    local close=panel.CloseButton
+    panel.mark:SetShown(modern)
+    close:ClearAllPoints()
+    if modern then
+        close:SetSize(20,20)
+        close:SetPoint("TOPRIGHT",-5,-3)
+    else
+        close:SetSize(panel.closeW,panel.closeH)
+        close:SetPoint(unpack(panel.closePoint))
+    end
+end
 function M:display()
+    self:style()
     local rows=sessionOnly and session or history
     local wins,losses,draws,honor,known=0,0,0,0,0
     for _,a in ipairs(rows) do

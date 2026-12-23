@@ -167,6 +167,7 @@ local function say(msg) print("|cffffd100NativeVersus:|r "..msg) end
 local function applyOptions()
     V.initDB()
     U:layout()
+    V.Match:style()
     if V.active then updateScore() end
     context()
 end
@@ -175,11 +176,17 @@ function V.setOption(key,value)
     if type(value)~=type(V.defaults[key]) then return end
     if V.db[key]==value then return end
     V.db[key]=value
-    if not V.resetting then applyOptions() end
+    if V.resetting then return end
+    if key=="appearance" then
+        V.initDB()
+        U:layout()
+        U:render()
+        V.Match:style()
+    else applyOptions() end
 end
 local function settings()
     say("options, history, session, preview [10|15|40|off], enable, disable, lock, unlock, reset, defaults, diagnostics [on|off|show], set <key> <value>")
-    say("Settings: raidSize, compact, objectives, recordMatches, scale, frameWidth, frameHeight, rowsPerColumn (3-10), rowGap (0-8), inactiveOpacity (20-40), health, power, icons, composition, pressure, focusFire, roles, flags, range, spell (ID), sort (scoreboard/class/name)")
+    say("Settings: appearance (native/modern), raidSize, compact, objectives, recordMatches, scale, frameWidth, frameHeight, rowsPerColumn (3-10), rowGap (0-8), inactiveOpacity (20-40), health, power, icons, composition, pressure, focusFire, roles, flags, range, spell (ID), sort (scoreboard/class/name)")
 end
 SLASH_NATIVEVERSUS1="/nv"
 SLASH_NATIVEVERSUS2="/nativeversus"
@@ -220,6 +227,7 @@ SlashCmdList.NATIVEVERSUS=function(msg)
         if type(default)=="boolean" then
             if rest=="on" then value=true elseif rest=="off" then value=false end
         elseif type(default)=="number" then value=tonumber(rest)
+        elseif arg=="appearance" and (rest=="native" or rest=="modern") then value=rest
         elseif arg=="sort" and (rest=="scoreboard" or rest=="class" or rest=="name") then value=rest end
         if value==nil then say("Invalid setting value.");return end
         V.Settings.controls[arg]:SetValue(value)

@@ -21,6 +21,8 @@ Both **Battleground objectives** and **Record completed matches** are enabled by
 
 ## Roster settings
 
+Choose **Native** (default) for Blizzard raid artwork or **Modern** for flat bars and a narrow target or focus indicator. Both use the same positions, range rules and clicks. Restricted health and power bars stay hidden. The choice also applies to previews, objectives and history.
+
 - The grid follows Edit Mode raid dimensions. Disable **Match raid frame size** to use custom dimensions. **Compact mode** uses 72 × 36 frames and hides composition.
 - Full opacity indicates confirmed spell range when range checks are enabled. Unknown range uses 80%, confirmed out of range uses 50%, and unobserved enemies default to 30%. Dead enemies show Blizzard’s localized dead label. Missing health hides the bar and leaves the name in class color.
 - **Seen** counts distinct enemies observed locally or through teammate targets. Hover for the source, range and targeting details.

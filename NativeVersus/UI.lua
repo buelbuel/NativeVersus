@@ -34,14 +34,10 @@ local function bar(parent)
     b:SetMinMaxValues(0, 1)
     return b
 end
--- Only native presentation APIs receive secret health and power values.
--- Never compare, calculate with, cache, or sort by those values.
 local function setUnitBar(bar, unit, valueAPI, maxAPI)
-    local maximum = maxAPI(unit)
-    local plainMax = V.plain(maximum, "number")
-    if not issecretvalue(maximum) and (not plainMax or plainMax <= 0) then return false end
-    local value = valueAPI(unit)
-    if not issecretvalue(value) and type(value) ~= "number" then return false end
+    local maximum = V.plain(maxAPI(unit), "number")
+    local value = V.plain(valueAPI(unit), "number")
+    if not maximum or maximum <= 0 or not value then return false end
     bar:SetMinMaxValues(0, maximum)
     bar:SetValue(value)
     return true
@@ -63,9 +59,10 @@ local function updateBar(bar, enabled, unit, previewValue, valueAPI, maxAPI)
 end
 local function healthText(font, unit, mode)
     if mode=="perc" then
-        font:SetFormattedText("%.0f%%", UnitHealthPercent(unit,true,CurveConstants.ScaleTo100))
+        local pct=V.read(UnitHealthPercent,"number",unit,true,CurveConstants.ScaleTo100)
+        if pct then font:SetFormattedText("%.0f%%",pct) end
     elseif mode=="health" then
-        font:SetText(UnitHealth(unit))
+        font:SetText(V.read(UnitHealth,"number",unit) or "")
     elseif mode=="losthealth" then
         local hp,max=V.read(UnitHealth,"number",unit),V.read(UnitHealthMax,"number",unit)
         if hp and max and max>hp then font:SetFormattedText(LOST_HEALTH,max-hp) end
@@ -75,6 +72,7 @@ local function createRow(parent)
     local row = CreateFrame("Frame", nil, parent)
     row:EnableMouse(true)
     local base = row:CreateTexture(nil,"BACKGROUND")
+    row.base=base
     base:SetAllPoints()
     base:SetColorTexture(.025,.025,.025,1)
     row.bg = art(row,"BORDER","raidframe-hp-bg-white")
@@ -112,8 +110,11 @@ local function createRow(parent)
     row.focus = art(row.overlay,"OVERLAY","RaidFrame-TargetFrame")
     row.focus:SetAllPoints()
     row.focus:SetVertexColor(.55,.8,1)
-    styleBar(row.health,"RaidFrame-Hp-Fill")
-    styleBar(row.power,"_RaidFrame-Resource-Fill")
+    row.indicator=row.overlay:CreateTexture(nil,"OVERLAY")
+    row.indicator:SetPoint("TOPLEFT")
+    row.indicator:SetPoint("BOTTOMLEFT")
+    row.indicator:SetWidth(2)
+    row.indicator:Hide()
     row:SetScript("OnEnter",function(self)
         local d = self.data
         if not d then return end
@@ -216,11 +217,9 @@ function U:create()
     panel:SetFrameLevel(f:GetFrameLevel())
     panel:SetPoint("TOPLEFT",5,-3)
     panel:SetPoint("TOPRIGHT",-5,-3)
-    panel:SetBackdrop({bgFile="Interface\\Tooltips\\UI-Tooltip-Background",
+    self.nativeHeader={bgFile="Interface\\Tooltips\\UI-Tooltip-Background",
         edgeFile="Interface\\Tooltips\\UI-Tooltip-Border",edgeSize=8,
-        insets={left=2,right=2,top=2,bottom=2}})
-    panel:SetBackdropColor(.045,.045,.045,.96)
-    panel:SetBackdropBorderColor(.65,.60,.50,1)
+        insets={left=2,right=2,top=2,bottom=2}}
     self.headerPanel=panel
     header:EnableMouse(true)
     header:RegisterForDrag("LeftButton")
@@ -275,6 +274,9 @@ function U:create()
         GameTooltip:Show()
     end)
     line:SetScript("OnLeave",function() GameTooltip:Hide() end)
+    self.objectiveFill=line:CreateTexture(nil,"BACKGROUND")
+    self.objectiveFill:SetAllPoints()
+    self.objectiveFill:SetColorTexture(.085,.089,.097,.96)
     self.objectiveLine=line
     self.objectiveText=label(line,"GameFontNormalSmall")
     self.objectiveText:SetAllPoints()
@@ -288,6 +290,36 @@ function U:create()
 end
 function U:layout()
     local f,d = self.frame,V.db
+    local modern=d.appearance=="modern"
+    if self.modern~=modern then
+        self.modern=modern
+        local panel=self.headerPanel
+        panel:SetBackdrop(modern and V.flat or self.nativeHeader)
+        if modern then
+            panel:SetBackdropColor(.085,.089,.097,.98)
+            panel:SetBackdropBorderColor(.26,.27,.29)
+        else
+            panel:SetBackdropColor(.045,.045,.045,.96)
+            panel:SetBackdropBorderColor(.65,.60,.50)
+        end
+        self.objectiveFill:SetShown(modern)
+        for _,text in ipairs({self.title,self.objectiveText}) do
+            text:SetFontObject(modern and GameFontHighlightSmall or GameFontNormalSmall)
+        end
+        for _,row in ipairs(self.rows) do
+            if modern then
+                row.base:SetColorTexture(.24,.25,.27,1)
+                row.bg:SetColorTexture(1,1,1,1)
+                row.health:SetStatusBarTexture(V.flat.bgFile)
+                row.power:SetStatusBarTexture(V.flat.bgFile)
+            else
+                row.base:SetColorTexture(.025,.025,.025,1)
+                row.bg:SetAtlas("raidframe-hp-bg-white")
+                styleBar(row.health,"RaidFrame-Hp-Fill")
+                styleBar(row.power,"_RaidFrame-Resource-Fill")
+            end
+        end
+    end
     f:SetScale(d.scale)
     -- Grid dimensions are calculated from the visible roster in render().
     f:ClearAllPoints()
@@ -352,8 +384,11 @@ local function paint(row,p,d,frozen)
         if unit then pcall(healthText,row.info,unit,mode)
         elseif mode=="perc" then row.info:SetFormattedText("%.0f%%",p.hp*100) end
     end
-    row.target:SetShown(p.target==true)
-    row.focus:SetShown(p.focus==true and not p.target)
+    row.target:SetShown(not U.modern and p.target==true)
+    row.focus:SetShown(not U.modern and p.focus==true and not p.target)
+    row.indicator:SetShown(U.modern and (p.target==true or p.focus==true))
+    if U.modern and p.target then row.indicator:SetColorTexture(1,.83,.5)
+    elseif U.modern and p.focus then row.indicator:SetColorTexture(.65,.85,.85) end
     -- Only explicit spell results select the native in/out alphas.
     local alpha=1
     if not p.dead then
@@ -462,7 +497,7 @@ function U:render()
                     group:SetSize(frameWidth+6,h+6)
                     group.x,group.top,group.w,group.h=x,top,frameWidth,h
                 end
-                group:Show()
+                group:SetShown(not self.modern)
             else group:Hide() end
         end
         for col=columns+1,#self.columns do self.columns[col]:Hide() end

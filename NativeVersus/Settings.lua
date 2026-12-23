@@ -82,6 +82,8 @@ function S:create()
     Control("sort","Sort enemies","Roster positions remain fixed in combat.",nil,nil,nil,
         {{"scoreboard","Scoreboard"},{"class","Class"},{"name","Name"}})
     Header("Appearance")
+    Control("appearance","Appearance","Style the roster, objectives and history.",nil,nil,nil,
+        {{"native","Native"},{"modern","Modern"}})
     Control("raidSize","Match raid frame size","Use the friendly raid dimensions from Edit Mode. Disable to use the width and height below.")
     Control("compact","Compact mode","Use 72 × 36 rows with no gaps and hide team composition. Your custom dimensions are preserved.")
     Control("frameWidth","Frame width","Width of each enemy frame.",72,200,2)

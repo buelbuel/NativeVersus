@@ -1,5 +1,6 @@
 local _, V = ...
-V.defaults = { raidSize = true, compact = false, enabled = true, locked = false, scale = 1, frameWidth = 72,
+V.flat = { bgFile="Interface\\Buttons\\WHITE8X8", edgeFile="Interface\\Buttons\\WHITE8X8", edgeSize=1 }
+V.defaults = { appearance = "native", raidSize = true, compact = false, enabled = true, locked = false, scale = 1, frameWidth = 72,
     frameHeight = 36, rowsPerColumn = 5, health = true, power = false, icons = false,
     objectives = true, recordMatches = true, composition = true, pressure = true, focusFire = true, range = true, spell = 0,
     sort = "scoreboard", diagnostics = false, roles = true, flags = true,
@@ -49,13 +50,7 @@ function V.initDB()
     for k, value in pairs(V.defaults) do
         if type(V.db[k]) ~= type(value) then V.db[k] = value end
     end
-    if V.db.appearance then
-        -- Migrate the former card defaults once. Keep custom dimensions available.
-        V.db.appearance = nil
-        if V.db.rowGap == 1 then V.db.rowGap = 0 end
-        if V.db.inactiveOpacity == 85 then V.db.inactiveOpacity = 30 end
-        V.db.icons = false
-    end
+    if V.db.appearance ~= "modern" then V.db.appearance = "native" end
     if V.db.spell<0 or V.db.spell>2147483647 or V.db.spell%1~=0 then V.db.spell=0 end
     V.db.frameWidth = math.floor(math.max(72, math.min(200, V.db.frameWidth)))
     V.db.frameHeight = math.floor(math.max(36, math.min(64, V.db.frameHeight)))

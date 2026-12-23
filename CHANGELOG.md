@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-alpha.12
+
+- Choose Native raid artwork or a flat Modern grid in AddOns settings. Preview, objectives and match history follow the same choice.
+- Hide restricted health and power values. Keep range uncertainty, class colors and combat-locked targeting in both appearances.
+
 ## 0.1.0-alpha.11
 - Replace the two roster styles with a compact raid grid following friendly Edit Mode dimensions and health text. Class icons default off. Custom dimensions remain available.
 - Fade whole frames by observation and spell range. Hide missing health and move observation and targeting details to tooltips.

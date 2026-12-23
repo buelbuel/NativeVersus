@@ -1,6 +1,6 @@
 # Forever API capabilities
 
-Target: 1.60.1, interface 16001. Source examined on 2026-12-19; no installed client or in-game verification available.
+Target: 1.60.1, interface 16001. FrameXML reference [2b3f093](https://github.com/Gethe/wow-ui-source/tree/2b3f09328bec9bc7ccc08aa3a15090d0307d86ac). Live-client verification is pending.
 
 ## Source-confirmed interfaces
 - [PvpInfoDocumentation.lua](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/PvpInfoDocumentation.lua): C_PvP.GetScoreInfo(index) and GetScoreInfoByPlayerGuid are SecretInActivePvPMatch. PVPScoreInfo name, faction, className and classToken are NeverSecret; guid is not. Guard table and fields before use.
@@ -14,13 +14,13 @@ Target: 1.60.1, interface 16001. Source examined on 2026-12-19; no installed cli
 
 ## Compact frames and observation counts
 
-Reviewed [CompactUnitFrame.lua](https://github.com/Gethe/wow-ui-source/blob/d3c9f5a/Interface/AddOns/Blizzard_UnitFrame/Shared/CompactUnitFrame.lua), its [XML](https://github.com/Gethe/wow-ui-source/blob/d3c9f5a/Interface/AddOns/Blizzard_UnitFrame/Shared/CompactUnitFrame.xml) and [NameUtil.lua](https://github.com/Gethe/wow-ui-source/blob/d3c9f5a/Interface/AddOns/Blizzard_FrameXMLUtil/Camelot/NameUtil.lua). NativeVersus uses the raid dimensions, textures, fonts, health text preference, healer micro icon and selection artwork. Focus tints the selection texture blue. Selection inherits the overall fade so the entire row stays coherent.
+Reviewed [CompactUnitFrame.lua](https://github.com/Gethe/wow-ui-source/blob/2b3f09328bec9bc7ccc08aa3a15090d0307d86ac/Interface/AddOns/Blizzard_UnitFrame/Shared/CompactUnitFrame.lua), its [XML](https://github.com/Gethe/wow-ui-source/blob/2b3f09328bec9bc7ccc08aa3a15090d0307d86ac/Interface/AddOns/Blizzard_UnitFrame/Shared/CompactUnitFrame.xml) and [NameUtil.lua](https://github.com/Gethe/wow-ui-source/blob/2b3f09328bec9bc7ccc08aa3a15090d0307d86ac/Interface/AddOns/Blizzard_FrameXMLUtil/Camelot/NameUtil.lua). NativeVersus uses the raid dimensions, textures, fonts, health text preference, healer micro icon and selection artwork. Native tints the focus texture blue. Modern uses a narrow gold target or pale teal focus stripe. Selection inherits the overall fade so the entire row stays coherent.
 
 The earlier header excluded teammate-only observations. It could show zero with matched tokens. The old name join also used a global fallback instead of Forever’s separator constant. Neither proves what happened in a particular match. Scoreboard membership alone provides no live unit. Death does not explicitly disable detection. Compare diagnostic snapshots before and after death to see whether player tokens disappear, become restricted or fail to match. Readable nonmatches include friendly players.
 
 ## Current implementation
 
-- After checking unit identity, the UI passes health and optional power directly to native status bars. It tries native percentage formatting for health. Only readable numbers enter Lua arithmetic. Failed calls leave the bar hidden or the percentage unknown.
+- After rechecking unit identity, the UI displays a bar only when both the current and maximum values are readable and the maximum is positive. Percentage text requires a readable result from UnitHealthPercent.
 - For unique, eligible full names, secure action buttons bind left-click to `/targetexact` and right-click to `/focus` outside combat. Combat freezes roster positions and bindings while observations continue to update.
 - The reference spell selector reads [player spellbook skill lines](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/SpellBookDocumentation.lua), filters known active offensive spells with range checks and preserves a saved ID when the spellbook is unavailable. Manual selection uses `/nv set spell <ID>`. Local units and observed teammate targets can supply a readable range result. Only an explicit false result gives a living enemy the native 50% out-of-range fade. Unknown range and undetected enemies remain distinct.
 - Readable role data can identify healers. The flag indicator checks observed Warsong Gulch auras 23333 and 23335.
@@ -32,7 +32,7 @@ The earlier header excluded teammate-only observations. It could show zero with 
 - Check objective widget coverage on each map, team orientation, match completion timing, late personal stats, and per-character history after reload.
 - Scoreboard visibility during preparation/combat and after reload; filtering, update timing, name separator and team assignment.
 - Nameplate lifecycle events and frame token property during reload; target/focus/mouseover and group target tokens.
-- Readability of identity, health, power, range, death and target relationships per unit source. Check native rendering with restricted values and the fallback when the client refuses a call.
+- Readability of identity, health, power, range, death and target relationships per unit source. Confirm that restricted values hide the corresponding bars in both appearances.
 - [Camelot scoreboard](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_PVPMatch/Camelot/PVPMatchScoreboard.lua) confirms RequestBattlefieldScoreData, UPDATE_BATTLEFIELD_SCORE and PLAYER_JOINED_PVP_MATCH; runtime timing remains unverified.
 - [SecureTemplates.lua](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_FrameXML/SecureTemplates.lua) confirms native target, focus, and macro actions exist. Verify full-name targeting and focus, including names with spaces, combat lockdown and rebinding after combat.
 
