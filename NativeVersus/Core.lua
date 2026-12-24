@@ -1,4 +1,16 @@
 local _, V = ...
+-- NativeSuite Modern tokens; keep in sync with docs/ui-style.md.
+V.modern = {
+    surface = {22/255, 23/255, 25/255, 1},
+    border = {8/255, 9/255, 11/255, 1},
+    header = {32/255, 34/255, 38/255, 1},
+    control = {38/255, 40/255, 45/255, 1},
+    input = {16/255, 17/255, 20/255, 1},
+    text = {230/255, 232/255, 235/255, 1},
+    muted = {169/255, 173/255, 179/255, 1},
+    accent = {212/255, 184/255, 120/255, 1},
+    focus = {166/255, 217/255, 217/255, 1},
+}
 V.flat = { bgFile="Interface\\Buttons\\WHITE8X8", edgeFile="Interface\\Buttons\\WHITE8X8", edgeSize=1 }
 V.defaults = { appearance = "native", raidSize = true, compact = false, enabled = true, locked = false, scale = 1, frameWidth = 72,
     frameHeight = 36, rowsPerColumn = 5, health = true, power = false, icons = false,

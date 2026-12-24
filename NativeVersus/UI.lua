@@ -276,7 +276,7 @@ function U:create()
     line:SetScript("OnLeave",function() GameTooltip:Hide() end)
     self.objectiveFill=line:CreateTexture(nil,"BACKGROUND")
     self.objectiveFill:SetAllPoints()
-    self.objectiveFill:SetColorTexture(.085,.089,.097,.96)
+    self.objectiveFill:SetColorTexture(unpack(V.modern.surface))
     self.objectiveLine=line
     self.objectiveText=label(line,"GameFontNormalSmall")
     self.objectiveText:SetAllPoints()
@@ -296,8 +296,8 @@ function U:layout()
         local panel=self.headerPanel
         panel:SetBackdrop(modern and V.flat or self.nativeHeader)
         if modern then
-            panel:SetBackdropColor(.085,.089,.097,.98)
-            panel:SetBackdropBorderColor(.26,.27,.29)
+            panel:SetBackdropColor(unpack(V.modern.header))
+            panel:SetBackdropBorderColor(unpack(V.modern.border))
         else
             panel:SetBackdropColor(.045,.045,.045,.96)
             panel:SetBackdropBorderColor(.65,.60,.50)
@@ -305,10 +305,11 @@ function U:layout()
         self.objectiveFill:SetShown(modern)
         for _,text in ipairs({self.title,self.objectiveText}) do
             text:SetFontObject(modern and GameFontHighlightSmall or GameFontNormalSmall)
+            if modern then text:SetTextColor(unpack(V.modern.text)) else text:SetTextColor(1,.82,0) end
         end
         for _,row in ipairs(self.rows) do
             if modern then
-                row.base:SetColorTexture(.24,.25,.27,1)
+                row.base:SetColorTexture(unpack(V.modern.border))
                 row.bg:SetColorTexture(1,1,1,1)
                 row.health:SetStatusBarTexture(V.flat.bgFile)
                 row.power:SetStatusBarTexture(V.flat.bgFile)
@@ -361,7 +362,8 @@ local function paint(row,p,d,frozen)
     local healthShown = updateBar(row.health, d.health and not p.dead, unit, p.hp, UnitHealth, UnitHealthMax)
     row.healthAvailable = healthShown
     row.health:SetStatusBarColor(r,g,b)
-    row.bg:SetVertexColor(.13,.13,.13)
+    if U.modern then row.bg:SetVertexColor(unpack(V.modern.surface))
+    else row.bg:SetVertexColor(.13,.13,.13) end
     if healthShown or p.dead then row.name:SetTextColor(1,1,1)
     else row.name:SetTextColor(r,g,b) end
     if unit and d.health then V.note(healthShown and "health displayed" or "health unavailable") end
@@ -387,8 +389,8 @@ local function paint(row,p,d,frozen)
     row.target:SetShown(not U.modern and p.target==true)
     row.focus:SetShown(not U.modern and p.focus==true and not p.target)
     row.indicator:SetShown(U.modern and (p.target==true or p.focus==true))
-    if U.modern and p.target then row.indicator:SetColorTexture(1,.83,.5)
-    elseif U.modern and p.focus then row.indicator:SetColorTexture(.65,.85,.85) end
+    if U.modern and p.target then row.indicator:SetColorTexture(unpack(V.modern.accent))
+    elseif U.modern and p.focus then row.indicator:SetColorTexture(unpack(V.modern.focus)) end
     -- Only explicit spell results select the native in/out alphas.
     local alpha=1
     if not p.dead then
