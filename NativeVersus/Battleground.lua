@@ -177,8 +177,18 @@ local function createPanel()
     f.flat:SetFrameLevel(f:GetFrameLevel())
     f.flat:SetAllPoints()
     f.flat:SetBackdrop(V.flat)
-    f.flat:SetBackdropColor(.085,.089,.097)
-    f.flat:SetBackdropBorderColor(.26,.27,.29)
+    f.flat:SetBackdropColor(unpack(V.modern.surface))
+    f.flat:SetBackdropBorderColor(unpack(V.modern.border))
+    local top=f.flat:CreateTexture(nil,"ARTWORK")
+    top:SetPoint("TOPLEFT",1,-1)
+    top:SetPoint("TOPRIGHT",-1,-1)
+    top:SetHeight(25)
+    top:SetColorTexture(unpack(V.modern.header))
+    f.modernLabels={}
+    local function themeLabel(text,color)
+        f.modernLabels[text]={color=color,native={text:GetTextColor()}}
+    end
+    themeLabel(f:GetTitleText(), V.modern.text)
     f:SetSize(672,410)
     f:SetPoint("CENTER")
     f:SetClampedToScreen(true)
@@ -192,19 +202,23 @@ local function createPanel()
     f:SetPortraitToAsset("Interface\\Icons\\Ability_DualWield")
     tinsert(UISpecialFrames,f:GetName())
     f.summary=label(f,20,-45,630,"GameFontNormal")
-    for _,c in ipairs(columns) do label(f,c[2],-80,c[3],"GameFontNormalSmall"):SetText(c[1]) end
+    themeLabel(f.summary,V.modern.text)
+    for _,c in ipairs(columns) do
+        local heading=label(f,c[2],-80,c[3],"GameFontNormalSmall")
+        heading:SetText(c[1])
+        themeLabel(heading,V.modern.muted)
+    end
     f.rows={}
     for i=1,pageSize do
         local row=CreateFrame("Frame",nil,f)
         row:SetPoint("TOPLEFT",0,-99-(i-1)*32)
         row:SetSize(652,31)
         row:EnableMouse(true)
-        if i%2==1 then
-            local stripe=row:CreateTexture(nil,"BACKGROUND")
-            stripe:SetPoint("TOPLEFT",16,0)
-            stripe:SetPoint("BOTTOMRIGHT")
-            stripe:SetColorTexture(1,1,1,.04)
-        end
+        local stripe=row:CreateTexture(nil,"BACKGROUND")
+        stripe:SetPoint("TOPLEFT",16,0)
+        stripe:SetPoint("BOTTOMRIGHT")
+        stripe:SetColorTexture(1,1,1,i%2==1 and .04 or 0)
+        row.stripe=stripe
         row.cells={}
         for j,c in ipairs(columns) do row.cells[j]=label(row,c[2],-9,c[3]) end
         row:SetScript("OnEnter",function(self)
@@ -230,19 +244,37 @@ local function createPanel()
     f.closePoint={close:GetPoint()}
     f.closeW,f.closeH=close:GetSize()
     f.art={}
-    f.fills={}
+    f.controlSkins={}
     for _,b in ipairs({f.switch,f.prev,f.next,close}) do
         for _,region in ipairs({b:GetRegions()}) do
             if region:IsObjectType("Texture") then f.art[region]=region:GetAlpha() end
         end
         local fill=b:CreateTexture(nil,"BACKGROUND")
         fill:SetAllPoints()
-        fill:SetColorTexture(.15,.16,.175)
-        b:HookScript("OnEnter",function() fill:SetColorTexture(.23,.24,.25) end)
-        b:HookScript("OnMouseDown",function() fill:SetColorTexture(.07,.08,.09) end)
-        b:HookScript("OnMouseUp",function() fill:SetColorTexture(.23,.24,.25) end)
-        b:HookScript("OnLeave",function() fill:SetColorTexture(.15,.16,.175) end)
-        f.fills[b]=fill
+        local normal,disabled,highlight=b:GetNormalFontObject(),b:GetDisabledFontObject(),b:GetHighlightFontObject()
+        local hover,pressed=false,false
+        local function paint()
+            if not f.modern then return end
+            if not b:IsEnabled() then fill:SetColorTexture(1,1,1,.018)
+            elseif pressed then fill:SetColorTexture(0,0,0,.26)
+            elseif hover then fill:SetColorTexture(1,1,1,.105)
+            elseif b==close then fill:SetColorTexture(0,0,0,0)
+            else fill:SetColorTexture(unpack(V.modern.control)) end
+            if b==close and f.mark then f.mark:SetTextColor(unpack(hover and V.modern.text or V.modern.muted)) end
+        end
+        b:HookScript("OnEnter",function() hover=true;paint() end)
+        b:HookScript("OnLeave",function() hover,pressed=false,false;paint() end)
+        b:HookScript("OnMouseDown",function() pressed=true;paint() end)
+        b:HookScript("OnMouseUp",function() pressed=false;paint() end)
+        b:HookScript("OnEnable",paint)
+        b:HookScript("OnDisable",paint)
+        f.controlSkins[#f.controlSkins+1]=function(modern)
+            fill:SetShown(modern)
+            if normal then b:SetNormalFontObject(modern and GameFontHighlightSmall or normal) end
+            if disabled then b:SetDisabledFontObject(modern and GameFontDisableSmall or disabled) end
+            if highlight then b:SetHighlightFontObject(modern and GameFontHighlightSmall or highlight) end
+            paint()
+        end
     end
     f.mark=close:CreateFontString(nil,"OVERLAY","GameFontHighlight")
     f.mark:SetPoint("CENTER")
@@ -259,7 +291,13 @@ function M:style()
     panel.PortraitContainer:SetShown(not modern)
     panel:SetTitleOffsets(modern and 16 or 35,-35)
     for texture,alpha in pairs(panel.art) do texture:SetAlpha(modern and 0 or alpha) end
-    for _,fill in pairs(panel.fills) do fill:SetShown(modern) end
+    for text,colors in pairs(panel.modernLabels) do
+        text:SetTextColor(unpack(modern and colors.color or colors.native))
+    end
+    for i,row in ipairs(panel.rows) do
+        row.stripe:SetColorTexture(1,1,1,modern and (i%2==1 and .033 or .008) or (i%2==1 and .04 or 0))
+    end
+    for _,apply in ipairs(panel.controlSkins) do apply(modern) end
     local close=panel.CloseButton
     panel.mark:SetShown(modern)
     close:ClearAllPoints()
