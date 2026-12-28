@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0-alpha.2 (development)
+
+- Retry incomplete appearance changes. Commit roster and match panel style state after rendering.
+- Keep the managed appearance guard local to the settings consumer. Leave combat bindings and range fading unchanged.
+
 ## 0.2.0-alpha.1 (development)
 
 - Register under NativeSuite and support Native, Minimal and Modern with or without NativeSkin.

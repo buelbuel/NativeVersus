@@ -252,12 +252,13 @@ local function createPanel()
         fill:SetAllPoints()
         local normal,disabled,highlight=b:GetNormalFontObject(),b:GetDisabledFontObject(),b:GetHighlightFontObject()
         local hover,pressed=false,false
-        local function paint()
-            if f.theme=="native" then return end
+        local function paint(_,theme)
+            theme=theme or f.theme
+            if theme=="native" then return end
             if not b:IsEnabled() then fill:SetColorTexture(1,1,1,.018)
             elseif pressed then fill:SetColorTexture(0,0,0,.26)
             elseif hover then fill:SetColorTexture(1,1,1,.105)
-            elseif b==close or f.theme=="minimal" then fill:SetColorTexture(0,0,0,0)
+            elseif b==close or theme=="minimal" then fill:SetColorTexture(0,0,0,0)
             else fill:SetColorTexture(unpack(V.modern.control)) end
             if b==close and f.mark then f.mark:SetTextColor(unpack(hover and V.modern.text or V.modern.muted)) end
         end
@@ -267,12 +268,12 @@ local function createPanel()
         b:HookScript("OnMouseUp",function() pressed=false;paint() end)
         b:HookScript("OnEnable",paint)
         b:HookScript("OnDisable",paint)
-        f.controlSkins[#f.controlSkins+1]=function(flat)
+        f.controlSkins[#f.controlSkins+1]=function(flat,theme)
             fill:SetShown(flat)
             if normal then b:SetNormalFontObject(flat and GameFontHighlightSmall or normal) end
             if disabled then b:SetDisabledFontObject(flat and GameFontDisableSmall or disabled) end
             if highlight then b:SetHighlightFontObject(flat and GameFontHighlightSmall or highlight) end
-            paint()
+            paint(nil,theme)
         end
     end
     f.mark=close:CreateFontString(nil,"OVERLAY","GameFontHighlight")
@@ -282,7 +283,7 @@ local function createPanel()
 end
 function M:style(theme)
     if not panel or panel.theme==theme then return end
-    panel.theme=theme
+    panel.theme=nil
     local flat=theme~="native"
     panel.headerFill:SetShown(theme=="modern")
     if theme=="minimal" then
@@ -304,7 +305,7 @@ function M:style(theme)
     for i,row in ipairs(panel.rows) do
         row.stripe:SetColorTexture(1,1,1,flat and (i%2==1 and .033 or .008) or (i%2==1 and .04 or 0))
     end
-    for _,apply in ipairs(panel.controlSkins) do apply(flat) end
+    for _,apply in ipairs(panel.controlSkins) do apply(flat,theme) end
     local close=panel.CloseButton
     panel.mark:SetShown(flat)
     close:ClearAllPoints()
@@ -315,6 +316,7 @@ function M:style(theme)
         close:SetSize(panel.closeW,panel.closeH)
         close:SetPoint(unpack(panel.closePoint))
     end
+    panel.theme=theme
 end
 function M:display()
     self:style(V.theme or "native")

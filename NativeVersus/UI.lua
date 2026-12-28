@@ -288,12 +288,12 @@ function U:create()
     f:Hide()
     self:layout()
 end
-local function PaintSelection(row,p)
-    row.target:SetShown(not U.flat and p.target==true)
-    row.focus:SetShown(not U.flat and p.focus==true and not p.target)
-    row.indicator:SetShown(U.flat and (p.target==true or p.focus==true))
-    if U.flat and p.target then row.indicator:SetColorTexture(unpack(V.modern.accent))
-    elseif U.flat and p.focus then row.indicator:SetColorTexture(unpack(V.modern.focus)) end
+local function PaintSelection(row,p,flat)
+    row.target:SetShown(not flat and p.target==true)
+    row.focus:SetShown(not flat and p.focus==true and not p.target)
+    row.indicator:SetShown(flat and (p.target==true or p.focus==true))
+    if flat and p.target then row.indicator:SetColorTexture(unpack(V.modern.accent))
+    elseif flat and p.focus then row.indicator:SetColorTexture(unpack(V.modern.focus)) end
 end
 
 function V.ApplyAppearance(theme)
@@ -304,7 +304,6 @@ end
 function U:style(theme)
     local minimal=theme=="minimal"
     local flat=theme~="native"
-    self.flat=flat
     for _, column in ipairs(self.columns) do column:SetAlpha(flat and 0 or 1) end
     local panel=self.headerPanel
     panel:SetBackdrop(flat and V.flat or self.nativeHeader)
@@ -325,7 +324,7 @@ function U:style(theme)
         if flat then text:SetTextColor(unpack(V.modern.text)) else text:SetTextColor(1,.82,0) end
     end
     for _,row in ipairs(self.rows) do
-        if row.data then PaintSelection(row,row.data) end
+        if row.data then PaintSelection(row,row.data,flat) end
         row.base:SetShown(not minimal)
         row.bg:SetAlpha(minimal and .78 or 1)
         if flat then
@@ -342,6 +341,7 @@ function U:style(theme)
             styleBar(row.power,"_RaidFrame-Resource-Fill")
         end
     end
+    self.flat=flat
 end
 
 function U:layout()
@@ -409,7 +409,7 @@ local function paint(row,p,d,frozen)
         if unit then pcall(healthText,row.info,unit,mode)
         elseif mode=="perc" then row.info:SetFormattedText("%.0f%%",p.hp*100) end
     end
-    PaintSelection(row,p)
+    PaintSelection(row,p,U.flat)
     -- Only explicit spell results select the native in/out alphas.
     local alpha=1
     if not p.dead then

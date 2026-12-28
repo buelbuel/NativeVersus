@@ -215,7 +215,7 @@ SlashCmdList.NATIVEVERSUS=function(msg)
         V.resetting=nil
         applyOptions()
     elseif cmd=="reset" then V.db.anchor=nil;U:layout();U:render()
-    elseif cmd=="set" and arg=="appearance" and NativeSkin and NativeSkin:GetTheme() then
+    elseif cmd=="set" and arg=="appearance" and V.managedTheme then
         say("Managed by NativeSkin. Use /nskin.")
     elseif cmd=="set" and V.defaults[arg]~=nil then
         local default=V.defaults[arg]
