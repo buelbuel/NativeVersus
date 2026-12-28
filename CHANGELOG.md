@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0-alpha.1 (development)
+
+- Register under NativeSuite and support Native, Minimal and Modern with or without NativeSkin.
+- Restyle the roster, objectives and history without changing unit assignments, targeting or range opacity.
+
 ## 0.1.0-alpha.12
 
 - Choose Native raid artwork or a flat Modern grid in AddOns settings. Preview, objectives and match history follow the same choice.

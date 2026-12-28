@@ -288,16 +288,24 @@ function U:create()
     f:Hide()
     self:layout()
 end
+local function PaintSelection(row,p)
+    row.target:SetShown(not U.flat and p.target==true)
+    row.focus:SetShown(not U.flat and p.focus==true and not p.target)
+    row.indicator:SetShown(U.flat and (p.target==true or p.focus==true))
+    if U.flat and p.target then row.indicator:SetColorTexture(unpack(V.modern.accent))
+    elseif U.flat and p.focus then row.indicator:SetColorTexture(unpack(V.modern.focus)) end
+end
+
 function V.ApplyAppearance(theme)
     U:style(theme)
     V.Match:style(theme)
-    if V.active or V.preview then U:render() end
 end
 
 function U:style(theme)
     local minimal=theme=="minimal"
     local flat=theme~="native"
     self.flat=flat
+    for _, column in ipairs(self.columns) do column:SetAlpha(flat and 0 or 1) end
     local panel=self.headerPanel
     panel:SetBackdrop(flat and V.flat or self.nativeHeader)
     if minimal then
@@ -317,16 +325,19 @@ function U:style(theme)
         if flat then text:SetTextColor(unpack(V.modern.text)) else text:SetTextColor(1,.82,0) end
     end
     for _,row in ipairs(self.rows) do
+        if row.data then PaintSelection(row,row.data) end
         row.base:SetShown(not minimal)
         row.bg:SetAlpha(minimal and .78 or 1)
         if flat then
             row.base:SetColorTexture(unpack(V.modern.border))
             row.bg:SetColorTexture(1,1,1,1)
+            row.bg:SetVertexColor(unpack(V.modern.surface))
             row.health:SetStatusBarTexture(V.flat.bgFile)
             row.power:SetStatusBarTexture(V.flat.bgFile)
         else
             row.base:SetColorTexture(.025,.025,.025,1)
             row.bg:SetAtlas("raidframe-hp-bg-white")
+            row.bg:SetVertexColor(.13,.13,.13)
             styleBar(row.health,"RaidFrame-Hp-Fill")
             styleBar(row.power,"_RaidFrame-Resource-Fill")
         end
@@ -376,8 +387,6 @@ local function paint(row,p,d,frozen)
     local healthShown = updateBar(row.health, d.health and not p.dead, unit, p.hp, UnitHealth, UnitHealthMax)
     row.healthAvailable = healthShown
     row.health:SetStatusBarColor(r,g,b)
-    if U.flat then row.bg:SetVertexColor(unpack(V.modern.surface))
-    else row.bg:SetVertexColor(.13,.13,.13) end
     if healthShown or p.dead then row.name:SetTextColor(1,1,1)
     else row.name:SetTextColor(r,g,b) end
     if unit and d.health then V.note(healthShown and "health displayed" or "health unavailable") end
@@ -400,11 +409,7 @@ local function paint(row,p,d,frozen)
         if unit then pcall(healthText,row.info,unit,mode)
         elseif mode=="perc" then row.info:SetFormattedText("%.0f%%",p.hp*100) end
     end
-    row.target:SetShown(not U.flat and p.target==true)
-    row.focus:SetShown(not U.flat and p.focus==true and not p.target)
-    row.indicator:SetShown(U.flat and (p.target==true or p.focus==true))
-    if U.flat and p.target then row.indicator:SetColorTexture(unpack(V.modern.accent))
-    elseif U.flat and p.focus then row.indicator:SetColorTexture(unpack(V.modern.focus)) end
+    PaintSelection(row,p)
     -- Only explicit spell results select the native in/out alphas.
     local alpha=1
     if not p.dead then
@@ -502,7 +507,11 @@ function U:render()
         if f:GetHeight()~=height then f:SetHeight(height) end
         for col=1,columns do
             local group=self.columns[col]
-            if not group then group=createColumn(f);self.columns[col]=group end
+            if not group then
+                group=createColumn(f)
+                group:SetAlpha(self.flat and 0 or 1)
+                self.columns[col]=group
+            end
             local count=math.min(d.rowsPerColumn,#rows-self.offset-(col-1)*d.rowsPerColumn)
             if count>0 then
                 local x=gridLeft+(col-1)*(frameWidth+columnGap)
@@ -513,7 +522,7 @@ function U:render()
                     group:SetSize(frameWidth+6,h+6)
                     group.x,group.top,group.w,group.h=x,top,frameWidth,h
                 end
-                group:SetShown(not self.flat)
+                group:Show()
             else group:Hide() end
         end
         for col=columns+1,#self.columns do self.columns[col]:Hide() end
