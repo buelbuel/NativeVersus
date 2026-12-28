@@ -211,7 +211,9 @@ SlashCmdList.NATIVEVERSUS=function(msg)
     elseif cmd=="lock" or cmd=="unlock" then V.db.locked=cmd=="lock";say(cmd)
     elseif cmd=="defaults" then
         V.resetting=true
-        for _,setting in pairs(V.Settings.controls) do setting:SetValueToDefault() end
+        for key,setting in pairs(V.Settings.controls) do
+            if key~="appearance" or not V.managedTheme then setting:SetValueToDefault() end
+        end
         V.resetting=nil
         applyOptions()
     elseif cmd=="reset" then V.db.anchor=nil;U:layout();U:render()

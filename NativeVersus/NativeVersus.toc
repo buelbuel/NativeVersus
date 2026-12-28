@@ -2,7 +2,7 @@
 ## Title: NativeVersus
 ## Notes: Battleground rosters, team composition and observed targeting.
 ## Author: masHugac
-## Version: 0.2.0-alpha.2
+## Version: 0.2.0-alpha.3
 ## IconTexture: Interface\Icons\Ability_DualWield
 ## AddonCompartmentFunc: NativeVersus_OpenOptions
 ## SavedVariables: NativeVersusDB

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0-alpha.3 (development)
+
+- Use a static appearance label and default during Settings registration while investigating blocked action bar clicks. Show NativeSkin status in the dropdown and skip managed appearance on reset.
+
 ## 0.2.0-alpha.2 (development)
 
 - Retry incomplete appearance changes. Commit roster and match panel style state after rendering.
