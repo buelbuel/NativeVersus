@@ -288,39 +288,53 @@ function U:create()
     f:Hide()
     self:layout()
 end
-function U:layout()
-    local f,d = self.frame,V.db
-    local modern=d.appearance=="modern"
-    if self.modern~=modern then
-        self.modern=modern
-        local panel=self.headerPanel
-        panel:SetBackdrop(modern and V.flat or self.nativeHeader)
-        if modern then
-            panel:SetBackdropColor(unpack(V.modern.header))
-            panel:SetBackdropBorderColor(unpack(V.modern.border))
+function V.ApplyAppearance(theme)
+    U:style(theme)
+    V.Match:style(theme)
+    if V.active or V.preview then U:render() end
+end
+
+function U:style(theme)
+    local minimal=theme=="minimal"
+    local flat=theme~="native"
+    self.flat=flat
+    local panel=self.headerPanel
+    panel:SetBackdrop(flat and V.flat or self.nativeHeader)
+    if minimal then
+        panel:SetBackdropColor(.086,.09,.098,.72)
+        panel:SetBackdropBorderColor(0,0,0,0)
+    elseif flat then
+        panel:SetBackdropColor(unpack(V.modern.header))
+        panel:SetBackdropBorderColor(unpack(V.modern.border))
+    else
+        panel:SetBackdropColor(.045,.045,.045,.96)
+        panel:SetBackdropBorderColor(.65,.60,.50)
+    end
+    self.objectiveFill:SetShown(flat)
+    self.objectiveFill:SetAlpha(minimal and .72 or 1)
+    for _,text in ipairs({self.title,self.objectiveText}) do
+        text:SetFontObject(flat and GameFontHighlightSmall or GameFontNormalSmall)
+        if flat then text:SetTextColor(unpack(V.modern.text)) else text:SetTextColor(1,.82,0) end
+    end
+    for _,row in ipairs(self.rows) do
+        row.base:SetShown(not minimal)
+        row.bg:SetAlpha(minimal and .78 or 1)
+        if flat then
+            row.base:SetColorTexture(unpack(V.modern.border))
+            row.bg:SetColorTexture(1,1,1,1)
+            row.health:SetStatusBarTexture(V.flat.bgFile)
+            row.power:SetStatusBarTexture(V.flat.bgFile)
         else
-            panel:SetBackdropColor(.045,.045,.045,.96)
-            panel:SetBackdropBorderColor(.65,.60,.50)
-        end
-        self.objectiveFill:SetShown(modern)
-        for _,text in ipairs({self.title,self.objectiveText}) do
-            text:SetFontObject(modern and GameFontHighlightSmall or GameFontNormalSmall)
-            if modern then text:SetTextColor(unpack(V.modern.text)) else text:SetTextColor(1,.82,0) end
-        end
-        for _,row in ipairs(self.rows) do
-            if modern then
-                row.base:SetColorTexture(unpack(V.modern.border))
-                row.bg:SetColorTexture(1,1,1,1)
-                row.health:SetStatusBarTexture(V.flat.bgFile)
-                row.power:SetStatusBarTexture(V.flat.bgFile)
-            else
-                row.base:SetColorTexture(.025,.025,.025,1)
-                row.bg:SetAtlas("raidframe-hp-bg-white")
-                styleBar(row.health,"RaidFrame-Hp-Fill")
-                styleBar(row.power,"_RaidFrame-Resource-Fill")
-            end
+            row.base:SetColorTexture(.025,.025,.025,1)
+            row.bg:SetAtlas("raidframe-hp-bg-white")
+            styleBar(row.health,"RaidFrame-Hp-Fill")
+            styleBar(row.power,"_RaidFrame-Resource-Fill")
         end
     end
+end
+
+function U:layout()
+    local f,d = self.frame,V.db
     f:SetScale(d.scale)
     -- Grid dimensions are calculated from the visible roster in render().
     f:ClearAllPoints()
@@ -362,7 +376,7 @@ local function paint(row,p,d,frozen)
     local healthShown = updateBar(row.health, d.health and not p.dead, unit, p.hp, UnitHealth, UnitHealthMax)
     row.healthAvailable = healthShown
     row.health:SetStatusBarColor(r,g,b)
-    if U.modern then row.bg:SetVertexColor(unpack(V.modern.surface))
+    if U.flat then row.bg:SetVertexColor(unpack(V.modern.surface))
     else row.bg:SetVertexColor(.13,.13,.13) end
     if healthShown or p.dead then row.name:SetTextColor(1,1,1)
     else row.name:SetTextColor(r,g,b) end
@@ -386,11 +400,11 @@ local function paint(row,p,d,frozen)
         if unit then pcall(healthText,row.info,unit,mode)
         elseif mode=="perc" then row.info:SetFormattedText("%.0f%%",p.hp*100) end
     end
-    row.target:SetShown(not U.modern and p.target==true)
-    row.focus:SetShown(not U.modern and p.focus==true and not p.target)
-    row.indicator:SetShown(U.modern and (p.target==true or p.focus==true))
-    if U.modern and p.target then row.indicator:SetColorTexture(unpack(V.modern.accent))
-    elseif U.modern and p.focus then row.indicator:SetColorTexture(unpack(V.modern.focus)) end
+    row.target:SetShown(not U.flat and p.target==true)
+    row.focus:SetShown(not U.flat and p.focus==true and not p.target)
+    row.indicator:SetShown(U.flat and (p.target==true or p.focus==true))
+    if U.flat and p.target then row.indicator:SetColorTexture(unpack(V.modern.accent))
+    elseif U.flat and p.focus then row.indicator:SetColorTexture(unpack(V.modern.focus)) end
     -- Only explicit spell results select the native in/out alphas.
     local alpha=1
     if not p.dead then
@@ -499,7 +513,7 @@ function U:render()
                     group:SetSize(frameWidth+6,h+6)
                     group.x,group.top,group.w,group.h=x,top,frameWidth,h
                 end
-                group:SetShown(not self.modern)
+                group:SetShown(not self.flat)
             else group:Hide() end
         end
         for col=columns+1,#self.columns do self.columns[col]:Hide() end

@@ -177,16 +177,15 @@ local function createPanel()
     f.flat:SetFrameLevel(f:GetFrameLevel())
     f.flat:SetAllPoints()
     f.flat:SetBackdrop(V.flat)
-    f.flat:SetBackdropColor(unpack(V.modern.surface))
-    f.flat:SetBackdropBorderColor(unpack(V.modern.border))
     local top=f.flat:CreateTexture(nil,"ARTWORK")
+    f.headerFill=top
     top:SetPoint("TOPLEFT",1,-1)
     top:SetPoint("TOPRIGHT",-1,-1)
     top:SetHeight(25)
     top:SetColorTexture(unpack(V.modern.header))
-    f.modernLabels={}
+    f.flatLabels={}
     local function themeLabel(text,color)
-        f.modernLabels[text]={color=color,native={text:GetTextColor()}}
+        f.flatLabels[text]={color=color,native={text:GetTextColor()}}
     end
     themeLabel(f:GetTitleText(), V.modern.text)
     f:SetSize(672,410)
@@ -254,11 +253,11 @@ local function createPanel()
         local normal,disabled,highlight=b:GetNormalFontObject(),b:GetDisabledFontObject(),b:GetHighlightFontObject()
         local hover,pressed=false,false
         local function paint()
-            if not f.modern then return end
+            if f.theme=="native" then return end
             if not b:IsEnabled() then fill:SetColorTexture(1,1,1,.018)
             elseif pressed then fill:SetColorTexture(0,0,0,.26)
             elseif hover then fill:SetColorTexture(1,1,1,.105)
-            elseif b==close then fill:SetColorTexture(0,0,0,0)
+            elseif b==close or f.theme=="minimal" then fill:SetColorTexture(0,0,0,0)
             else fill:SetColorTexture(unpack(V.modern.control)) end
             if b==close and f.mark then f.mark:SetTextColor(unpack(hover and V.modern.text or V.modern.muted)) end
         end
@@ -268,11 +267,11 @@ local function createPanel()
         b:HookScript("OnMouseUp",function() pressed=false;paint() end)
         b:HookScript("OnEnable",paint)
         b:HookScript("OnDisable",paint)
-        f.controlSkins[#f.controlSkins+1]=function(modern)
-            fill:SetShown(modern)
-            if normal then b:SetNormalFontObject(modern and GameFontHighlightSmall or normal) end
-            if disabled then b:SetDisabledFontObject(modern and GameFontDisableSmall or disabled) end
-            if highlight then b:SetHighlightFontObject(modern and GameFontHighlightSmall or highlight) end
+        f.controlSkins[#f.controlSkins+1]=function(flat)
+            fill:SetShown(flat)
+            if normal then b:SetNormalFontObject(flat and GameFontHighlightSmall or normal) end
+            if disabled then b:SetDisabledFontObject(flat and GameFontDisableSmall or disabled) end
+            if highlight then b:SetHighlightFontObject(flat and GameFontHighlightSmall or highlight) end
             paint()
         end
     end
@@ -281,27 +280,35 @@ local function createPanel()
     f.mark:SetText("×")
     return f
 end
-function M:style()
-    local modern=V.db.appearance=="modern"
-    if not panel or panel.modern==modern then return end
-    panel.modern=modern
-    panel.flat:SetShown(modern)
-    panel.Bg:SetShown(not modern)
-    panel.NineSlice:SetShown(not modern)
-    panel.PortraitContainer:SetShown(not modern)
-    panel:SetTitleOffsets(modern and 16 or 35,-35)
-    for texture,alpha in pairs(panel.art) do texture:SetAlpha(modern and 0 or alpha) end
-    for text,colors in pairs(panel.modernLabels) do
-        text:SetTextColor(unpack(modern and colors.color or colors.native))
+function M:style(theme)
+    if not panel or panel.theme==theme then return end
+    panel.theme=theme
+    local flat=theme~="native"
+    panel.headerFill:SetShown(theme=="modern")
+    if theme=="minimal" then
+        panel.flat:SetBackdropColor(.086,.09,.098,.86)
+        panel.flat:SetBackdropBorderColor(0,0,0,0)
+    else
+        panel.flat:SetBackdropColor(unpack(V.modern.surface))
+        panel.flat:SetBackdropBorderColor(unpack(V.modern.border))
+    end
+    panel.flat:SetShown(flat)
+    panel.Bg:SetShown(not flat)
+    panel.NineSlice:SetShown(not flat)
+    panel.PortraitContainer:SetShown(not flat)
+    panel:SetTitleOffsets(flat and 16 or 35,-35)
+    for texture,alpha in pairs(panel.art) do texture:SetAlpha(flat and 0 or alpha) end
+    for text,colors in pairs(panel.flatLabels) do
+        text:SetTextColor(unpack(flat and colors.color or colors.native))
     end
     for i,row in ipairs(panel.rows) do
-        row.stripe:SetColorTexture(1,1,1,modern and (i%2==1 and .033 or .008) or (i%2==1 and .04 or 0))
+        row.stripe:SetColorTexture(1,1,1,flat and (i%2==1 and .033 or .008) or (i%2==1 and .04 or 0))
     end
-    for _,apply in ipairs(panel.controlSkins) do apply(modern) end
+    for _,apply in ipairs(panel.controlSkins) do apply(flat) end
     local close=panel.CloseButton
-    panel.mark:SetShown(modern)
+    panel.mark:SetShown(flat)
     close:ClearAllPoints()
-    if modern then
+    if flat then
         close:SetSize(20,20)
         close:SetPoint("TOPRIGHT",-5,-3)
     else
@@ -310,7 +317,7 @@ function M:style()
     end
 end
 function M:display()
-    self:style()
+    self:style(V.theme or "native")
     local rows=sessionOnly and session or history
     local wins,losses,draws,honor,known=0,0,0,0,0
     for _,a in ipairs(rows) do

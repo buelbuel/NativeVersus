@@ -43,8 +43,8 @@ local function Spells()
     return choices
 end
 
-function S:create()
-    local category,layout=Settings.RegisterVerticalLayoutCategory("NativeVersus")
+local function Build(category,layout)
+    local self=S
     self.category=category
     self.controls={}
     local function Header(title)
@@ -81,9 +81,8 @@ function S:create()
     Control("composition","Team composition","Show both teams' class counts.")
     Control("sort","Sort enemies","Roster positions remain fixed in combat.",nil,nil,nil,
         {{"scoreboard","Scoreboard"},{"class","Class"},{"name","Name"}})
-    Header("Appearance")
-    Control("appearance","Appearance","Style the roster, objectives and history.",nil,nil,nil,
-        {{"native","Native"},{"modern","Modern"}})
+    self.controls.appearance=V.RegisterAppearance(category,V.db)
+    Header("Roster layout")
     Control("raidSize","Match raid frame size","Use the friendly raid dimensions from Edit Mode. Disable to use the width and height below.")
     Control("compact","Compact mode","Use 72 × 36 rows with no gaps and hide team composition. Your custom dimensions are preserved.")
     Control("frameWidth","Frame width","Width of each enemy frame.",72,200,2)
@@ -116,7 +115,9 @@ function S:create()
     Header("Reset")
     Button("Reset settings","Reset","defaults","Restore roster options and clear the reference spell. Keeps the roster position.")
     Button("Reset position","Reset","reset","Restore the default anchor.")
-    Settings.RegisterAddOnCategory(category)
+end
+function S:create()
+    V.RegisterSuitePage(Build)
 end
 function S:open()
     if self.category then Settings.OpenToCategory(self.category:GetID()) end

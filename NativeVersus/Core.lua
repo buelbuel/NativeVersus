@@ -62,7 +62,6 @@ function V.initDB()
     for k, value in pairs(V.defaults) do
         if type(V.db[k]) ~= type(value) then V.db[k] = value end
     end
-    if V.db.appearance ~= "modern" then V.db.appearance = "native" end
     if V.db.spell<0 or V.db.spell>2147483647 or V.db.spell%1~=0 then V.db.spell=0 end
     V.db.frameWidth = math.floor(math.max(72, math.min(200, V.db.frameWidth)))
     V.db.frameHeight = math.floor(math.max(36, math.min(64, V.db.frameHeight)))

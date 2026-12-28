@@ -21,7 +21,7 @@ Both **Battleground objectives** and **Record completed matches** are enabled by
 
 ## Roster settings
 
-Choose **Native** (default) for Blizzard raid artwork or **Modern** for flat bars and a narrow target or focus indicator. Both use the same positions, range rules and clicks. Restricted health and power bars stay hidden. The choice also applies to previews, objectives and history.
+In Settings → AddOns → NativeSuite → NativeVersus, choose **Native** for Blizzard raid artwork, **Minimal** for a borderless roster or **Modern** for flat bars and a dark edge. When NativeSkin is enabled, use `/nskin` to change appearance. Disable it and reload to restore your local choice. All three maintain positions, range rules and clicks. Restricted health and power bars stay hidden. The choice also applies to previews, objectives and history.
 
 - The grid follows Edit Mode raid dimensions. Disable **Match raid frame size** to use custom dimensions. **Compact mode** uses 72 × 36 frames and hides composition.
 - Full opacity indicates confirmed spell range when range checks are enabled. Unknown range uses 80%, confirmed out of range uses 50%, and unobserved enemies default to 30%. Dead enemies show Blizzard’s localized dead label. Missing health hides the bar and leaves the name in class color.

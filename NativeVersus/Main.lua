@@ -167,7 +167,6 @@ local function say(msg) print("|cffffd100NativeVersus:|r "..msg) end
 local function applyOptions()
     V.initDB()
     U:layout()
-    V.Match:style()
     if V.active then updateScore() end
     context()
 end
@@ -177,16 +176,11 @@ function V.setOption(key,value)
     if V.db[key]==value then return end
     V.db[key]=value
     if V.resetting then return end
-    if key=="appearance" then
-        V.initDB()
-        U:layout()
-        U:render()
-        V.Match:style()
-    else applyOptions() end
+    applyOptions()
 end
 local function settings()
     say("options, history, session, preview [10|15|40|off], enable, disable, lock, unlock, reset, defaults, diagnostics [on|off|show], set <key> <value>")
-    say("Settings: appearance (native/modern), raidSize, compact, objectives, recordMatches, scale, frameWidth, frameHeight, rowsPerColumn (3-10), rowGap (0-8), inactiveOpacity (20-40), health, power, icons, composition, pressure, focusFire, roles, flags, range, spell (ID), sort (scoreboard/class/name)")
+    say("Settings: appearance (native/minimal/modern), raidSize, compact, objectives, recordMatches, scale, frameWidth, frameHeight, rowsPerColumn (3-10), rowGap (0-8), inactiveOpacity (20-40), health, power, icons, composition, pressure, focusFire, roles, flags, range, spell (ID), sort (scoreboard/class/name)")
 end
 SLASH_NATIVEVERSUS1="/nv"
 SLASH_NATIVEVERSUS2="/nativeversus"
@@ -221,13 +215,15 @@ SlashCmdList.NATIVEVERSUS=function(msg)
         V.resetting=nil
         applyOptions()
     elseif cmd=="reset" then V.db.anchor=nil;U:layout();U:render()
+    elseif cmd=="set" and arg=="appearance" and NativeSkin and NativeSkin:GetTheme() then
+        say("Managed by NativeSkin. Use /nskin.")
     elseif cmd=="set" and V.defaults[arg]~=nil then
         local default=V.defaults[arg]
         local value
         if type(default)=="boolean" then
             if rest=="on" then value=true elseif rest=="off" then value=false end
         elseif type(default)=="number" then value=tonumber(rest)
-        elseif arg=="appearance" and (rest=="native" or rest=="modern") then value=rest
+        elseif arg=="appearance" and (rest=="native" or rest=="minimal" or rest=="modern") then value=rest
         elseif arg=="sort" and (rest=="scoreboard" or rest=="class" or rest=="name") then value=rest end
         if value==nil then say("Invalid setting value.");return end
         V.Settings.controls[arg]:SetValue(value)
