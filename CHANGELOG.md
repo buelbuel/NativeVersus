@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-alpha.13 (development)
+
+- Repaint the grid, selection indicators and match history on local appearance changes without running the roster or secure binding update.
+- Retain the native Settings page and PvP behavior. The reported blocked action on slot 145 still needs isolation in Forever.
+
 ## 0.1.0-alpha.12
 
 - Choose Native raid artwork or a flat Modern grid in AddOns settings. Preview, objectives and match history follow the same choice.

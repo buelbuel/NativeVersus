@@ -1,9 +1,13 @@
 # NativeVersus
 
+**Improve your battleground awareness.**
+
+Development build `0.1.0-alpha.13` for manual testing. This addon has its own Settings page and needs no other NativeSuite addon.
+
 NativeVersus displays enemy battleground rosters in a compact raid-style grid, with team composition, in World of Warcraft: Forever.
 
 - View observed nameplates, health, power, spell range and targeting activity.
-- Left-click to target, right-click to focus. Roster positions lock during combat.
+- Where secure targeting is available, left-click to target and right-click to focus. Roster positions lock during combat.
 - Healer and flag carrier indicators appear when readable game data confirms them.
 - Unavailable values appear as unknown. Observations do not establish exact distance.
 
@@ -28,6 +32,10 @@ Choose **Native** (default) for Blizzard raid artwork or **Modern** for flat bar
 - **Seen** counts distinct enemies observed locally or through teammate targets. Hover for the source, range and targeting details.
 - Choose **Reference spell** from known offensive spells with range checks, or enter `/nv set spell <ID>`. Choose **None** to clear it. An unreadable check leaves range unknown.
 - **Reset settings** (`/nv defaults`) restores roster defaults and clears the spell. **Reset position** (`/nv reset`) moves only the roster. Change settings outside combat.
+
+## Protected action under investigation
+
+A mouse click on MultiBar5Button1 (slot 145) was blocked in an earlier development bundle. The warning named different addons across reports. The source remains unknown. Compare the same spell with all addons off and NativeVersus alone before opening Settings, then after preview and in a battleground. Capture the current taint log if it recurs.
 
 ## Investigating zero seen
 

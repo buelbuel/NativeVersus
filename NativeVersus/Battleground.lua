@@ -254,7 +254,7 @@ local function createPanel()
         local normal,disabled,highlight=b:GetNormalFontObject(),b:GetDisabledFontObject(),b:GetHighlightFontObject()
         local hover,pressed=false,false
         local function paint()
-            if not f.modern then return end
+            if V.db.appearance~="modern" then return end
             if not b:IsEnabled() then fill:SetColorTexture(1,1,1,.018)
             elseif pressed then fill:SetColorTexture(0,0,0,.26)
             elseif hover then fill:SetColorTexture(1,1,1,.105)
@@ -284,7 +284,7 @@ end
 function M:style()
     local modern=V.db.appearance=="modern"
     if not panel or panel.modern==modern then return end
-    panel.modern=modern
+    panel.modern=nil
     panel.flat:SetShown(modern)
     panel.Bg:SetShown(not modern)
     panel.NineSlice:SetShown(not modern)
@@ -308,6 +308,7 @@ function M:style()
         close:SetSize(panel.closeW,panel.closeH)
         close:SetPoint(unpack(panel.closePoint))
     end
+    panel.modern=modern
 end
 function M:display()
     self:style()

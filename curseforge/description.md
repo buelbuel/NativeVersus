@@ -4,7 +4,7 @@ NativeVersus displays enemy battleground rosters in a compact raid-style grid, w
 
 - View available team roster and class information.
 - Observe visible nameplates, health, power, spell range and targeting activity when the game exposes them.
-- Left-click to target, right-click to focus. Roster positions lock during combat.
+- Where supported, left-click to target and right-click to focus. Roster positions lock during combat.
 - Healer and Warsong Gulch flag carrier indicators appear when readable game data confirms them.
 - Unreadable health and power stay hidden. Observations do not establish exact distance.
 - Choose Native or Modern. Hover objectives for details, then review completed matches with `/nv history` or `/nv session`.

@@ -164,24 +164,25 @@ local function preview(n)
     V.previewData=data;V.preview=true;U.offset=0;U:render()
 end
 local function say(msg) print("|cffffd100NativeVersus:|r "..msg) end
+local function applyAppearance()
+    U:style()
+    V.Match:style()
+end
 local function applyOptions()
     V.initDB()
     U:layout()
-    V.Match:style()
     if V.active then updateScore() end
     context()
 end
 function V.setOption(key,value)
     if InCombatLockdown() then say("Configuration unavailable during combat."); return end
     if type(value)~=type(V.defaults[key]) then return end
+    if key=="appearance" and value~="native" and value~="modern" then return end
     if V.db[key]==value then return end
     V.db[key]=value
     if V.resetting then return end
     if key=="appearance" then
-        V.initDB()
-        U:layout()
-        U:render()
-        V.Match:style()
+        applyAppearance()
     else applyOptions() end
 end
 local function settings()
@@ -219,6 +220,7 @@ SlashCmdList.NATIVEVERSUS=function(msg)
         V.resetting=true
         for _,setting in pairs(V.Settings.controls) do setting:SetValueToDefault() end
         V.resetting=nil
+        applyAppearance()
         applyOptions()
     elseif cmd=="reset" then V.db.anchor=nil;U:layout();U:render()
     elseif cmd=="set" and V.defaults[arg]~=nil then
